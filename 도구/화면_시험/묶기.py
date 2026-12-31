@@ -18,6 +18,18 @@ L,_=nd.label(nd.binary_dilation((lambda a:a[...,1]-np.maximum(a[...,0],a[...,2])
 O=sorted((o for o in nd.find_objects(L) if (o[0].stop-o[0].start)*(o[1].stop-o[1].start)>9000),key=lambda o:(o[0].stop>560,o[1].start)); assert len(O)==8,len(O)
 for n,o in zip(['비석','비석2','나무','기둥','초','풀','꽃','울'],O): I[n]=uri(R+'소품/묘지_소품_원본.png',(300,300),key=True,box=(o[1].start,o[0].start,o[1].stop,o[0].stop))
 h=open('틀.html').read()
-h=h.replace('/*MAP*/',open('맵.js').read())
+# 뼈대: 전투 시험판의 관절과 변형 코드를 가져온다
+Z='../전투_시험/'
+gj=open(Z+'game.js').read(); cutg=lambda a,b:gj[gj.index(a):gj.index(b,gj.index(a))]
+shared=cutg('const rot=','const E3=')+cutg('const DIR=','let shade=')+cutg('const put=','function keys(')+cutg('const PAR=','function foe(')
+JT=json.load(open(Z+'joints.json')); EJ={k:v for k,v in json.load(open(Z+'ejoints.json')).items() if k[:4]=='rab_'}; PT={}
+def part(n,p,k):
+    im=Image.open(p).convert('RGBA'); w,h=im.size; im=im.resize((round(w/k),round(h/k)),Image.LANCZOS); b=io.BytesIO(); im.save(b,'WEBP',quality=84); PT[n]=['data:image/webp;base64,'+base64.b64encode(b.getvalue()).decode(),w,h]
+for d,f in dict(FR='앞오른쪽',FL='앞왼쪽',BR='뒤오른쪽',BL='뒤왼쪽').items():
+    for n,q in dict(armL='램프팔',armE='빈팔',leg1='다리1',leg2='다리2',head='머리',dress='원피스',lamp='램프',cord='끈').items(): part(f'{d}_{n}',R+f'주인공_부위/사선/{f}/{q}.png',4)
+for s,f in dict(F='앞',B='뒤').items():
+    for n,q in dict(body='몸',head='머리',armA='팔1',armB='팔2',earA='귀1',earB='귀2').items(): part(f'rab_{s}_{n}',R+f'악마/허기/사역마/{f}/{q}.png',3)
+rg=open('뼈대.js').read().replace('/*PART*/{}',json.dumps(PT)).replace('/*JOINT*/{}',json.dumps(JT)).replace('/*EJ*/{}',json.dumps(EJ)).replace('/*SHARED*/',shared)
+h=h.replace('/*MAP*/',rg+open('맵.js').read())
 for k,v in [('IMG',I),('PIC',P),('SLOT',SL),('TALK',open('../../악마_설득_시험.html').read())]: h=h.replace(f'/*{k}*/',j(v),1)
 open('../../게임_화면_시험.html','w').write(h); print(len(h)//1024,'KB','그림',len(P),'/',len(SL))
