@@ -14,7 +14,7 @@ J=json.load(open(H+'/전투_시험/joints.json')); flat=lambda q:[float(x) for p
 hero=[dict(d=d,j=[dict(n=k,p=flat(v)) for k,v in q.items()]) for d,q in J.items()]
 foe=[dict(d=d,z=q['z'],j=[dict(n=k,p=flat(v)) for k,v in q['j'].items()]) for d,q in g['E'].items() if d[:3]!='rab']
 fw=[dict(n=n,f=v['n'],b=v['b'],m=v['m']) for n,v in g['FW'].items()]
-json.dump(dict(img=meta,hero=hero,foe=foe,fw=fw),open(os.path.join(U,'meta.json'),'w'),ensure_ascii=False)
+json.dump(dict(img=meta,hero=hero,foe=foe,fw=fw,eye=[float(x) for d in g["EYE"] for q in d for x in q]),open(os.path.join(U,'meta.json'),'w'),ensure_ascii=False)
 for f in os.listdir(U):   # 이제 쓰지 않는 그림은 지운다
     if f.endswith('.png') and f not in keep: os.remove(os.path.join(U,f)); os.path.exists(os.path.join(U,f+'.meta')) and os.remove(os.path.join(U,f+'.meta'))
 print(len(keep),'장')

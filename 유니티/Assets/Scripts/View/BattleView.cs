@@ -27,9 +27,7 @@ namespace Pact
         static readonly Color[] DemonC = { C(1.5f, .1f, .06f), C(1.35f, .82f, .16f), C(.74f, .6f, .47f), C(1.35f, .34f, .14f), C(.52f, .42f, 1.5f) }, DemonH = { C(1.4f, .16f, .1f), C(1.2f, .75f, .2f), C(.9f, .74f, .55f), C(1.1f, .4f, .2f), C(.55f, .5f, 1.2f) }, HotC = { C(1.6f, .8f, .2f), C(1.65f, 1.25f, .4f), C(1.12f, 1, .8f), C(1.55f, .8f, .34f), C(.75f, .95f, 1.7f) };
         static readonly Color Ember = C(1, .3f, .05f), Cyan = C(.16f, .62f, 1), Blood = C(.95f, .05f, .1f), Gold = C(1, .42f, .08f), Paint = C(.8f, .085f, .045f);
         static readonly Color[] SkyA = { C(.045f, .055f, .12f), C(.035f, .03f, .035f), C(.045f, .028f, .038f), C(.03f, .03f, .042f) }, SkyB = { C(.25f, .31f, .47f), C(.32f, .25f, .13f), C(.24f, .155f, .15f), C(.27f, .23f, .16f) }, GroundA = { C(.95f, 1.06f, 1.3f), C(1.12f, .98f, .8f), C(1.25f, 1.02f, .92f), C(1.2f, 1.1f, .88f) }, GroundB = { C(.8f, .9f, 1.15f), C(.62f, .55f, .55f), C(1.08f, .93f, .88f), C(.95f, .92f, .85f) };
-        static readonly Vector2[][] Eyes = {
-            new[] { new Vector2(.884f, .451f), new Vector2(.805f, .59f), new Vector2(.857f, .529f), new Vector2(.682f, .46f) }, new[] { new Vector2(.901f, .387f), new Vector2(.864f, .471f), new Vector2(.896f, .418f), new Vector2(.691f, .232f) }, new[] { new Vector2(.86f, .503f), new Vector2(.803f, .395f), new Vector2(.841f, .34f), new Vector2(.65f, .258f) },
-            new[] { new Vector2(.95f, .428f), new Vector2(.805f, .507f), new Vector2(.857f, .496f), new Vector2(.672f, .245f) }, new[] { new Vector2(.849f, .515f), new Vector2(.744f, .786f), new Vector2(.819f, .457f), new Vector2(.741f, .351f) } };
+        public bool DemonOut => forms.Count > 0;
         const float Tail = 26; int K => (int)B.Kind; float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
 
         public BattleView(Battle b, Sound s, int height = 1080)
@@ -95,7 +93,7 @@ namespace Pact
                 foreach (var g in ghosts) g.t += dt; ghosts.RemoveAll(g => g.t >= 30); bool sn = B.Region == 0; if (B.Frame % 6 == 0) bits.Add(new Bit { x = (float)P.X + R(-1150, 1150), y = sn ? R(120, 260) : R(5, 120), z = (float)P.Z + R(-560, 560), vx = R(-.5f, .5f), vy = sn ? -R(.6f, 1.2f) : R(.1f, .5f), dr = 1, l = R(90, 170), w = sn ? R(2, 4.5f) : R(1.5f, 3.2f), c = sn ? C(.6f, .75f, 1) : Ember, a = .9f, seed = R(0, 40), snow = sn });
                 camX += ((float)P.X * .6f - camX) * .05f * dt; camZ += ((float)P.Z * .55f - camZ) * .05f * dt;
             }
-            foreach (var g in glows) g.t += Mathf.Max(dt, .5f); glows.RemoveAll(g => g.t >= g.l); foreach (var g in dry) g.t += dt; dry.RemoveAll(g => g.t >= g.l); foreach (var f in forms) f.t += dt; forms.RemoveAll(f => f.t >= (float)f.e.Life); if (waveT < 22) waveT += Mathf.Max(dt, .5f);
+            foreach (var g in glows) g.t += Mathf.Max(dt, .5f); glows.RemoveAll(g => g.t >= g.l); foreach (var g in dry) g.t += dt; dry.RemoveAll(g => g.t >= g.l); foreach (var f in forms) f.t = f.e.Time >= 0 ? (float)f.e.Time : f.t + dt; forms.RemoveAll(f => f.t >= (float)f.e.Life); if (waveT < 22) waveT += Mathf.Max(dt, .5f);
             foreach (var e in fx)
             {
                 e.t += Mathf.Max(dt, .55f); var f = e.e.Follow; if (f != null) { if (B.Foes.Contains(f) && f.State != FoeState.Dead) { e.x = (float)(f.X + e.e.Ox); e.y = (float)(f.Y + e.e.Oy); e.z = (float)(f.Z + e.e.Oz); } else e.e.Hold = 0; }
@@ -200,7 +198,7 @@ namespace Pact
         {
             foreach (var e in fx.Where(e => e.e.Ground == ground && e.t >= 0).OrderByDescending(e => e.z).ToList())
             {
-                var im = Art.Images["fw_" + e.e.Name]; var q = D.Proj(e.x, e.y, e.z); float h = 4 * (float)e.e.Size * q.z, a = e.e.Name == "crown" ? -.62f : e.e.Name == "harden" || e.e.Name == "nail" ? -.48f : 0, an = 0; int m = e.e.Flip; if (e.e.Aimed) { m = e.e.Dx < 0 ? -1 : 1; var b = D.Proj(e.x + (float)e.e.Dx * 120, e.y, e.z + (float)e.e.Dz * 120); an = Mathf.Atan2(q.y - b.y, Mathf.Abs(b.x - q.x) + .01f); }
+                var im = Art.Images["fw_" + e.e.Name]; var q = D.Proj(e.x, e.y, e.z); float h = 4 * (float)e.e.Size * q.z, a = e.e.Name == "crown" ? -.66f : e.e.Name == "spikes" ? -.68f : e.e.Name == "harden" ? -.60f : e.e.Name == "nail" ? -.40f : 0, an = 0; int m = e.e.Flip; if (e.e.Aimed) { m = e.e.Dx < 0 ? -1 : 1; var b = D.Proj(e.x + (float)e.e.Dx * 120, e.y, e.z + (float)e.e.Dz * 120); an = Mathf.Atan2(q.y - b.y, Mathf.Abs(b.x - q.x) + .01f); }
                 float C0 = Mathf.Cos(an), s = Mathf.Sin(an); Vector2 V(float u, float v) { float x = u * h, y = (v - a) * h; return new Vector2(q.x + (x * C0 - y * s) * m, q.y - (x * s + y * C0)); }
                 D.Block.SetTexture("_MainTex", im.tex); D.Block.SetVector("_Hot", e.hot); D.Block.SetFloat("_Rows", Mathf.Floor(im.h / (float)im.w * 6 + .5f)); D.Quad(V(-1, -1), V(1, -1), V(-1, 1), V(1, 1), e.c, 1, FrameOf(e), ground ? 1 : 0); D.Flush(mStroke);
             }
@@ -209,8 +207,9 @@ namespace Pact
         {
             foreach (var f in forms.OrderByDescending(f => f.e.Z).ToList())
             {
-                var e = f.e; string n = "st_" + K + "_" + e.Pose; if (!Art.Has(n)) continue; var m = Art.Images[n]; float k = Mathf.Clamp01(f.t / (float)e.Life), w = m.w * m.k, h = m.h * m.k; var q = D.Proj((float)e.X + e.M * Mix((float)e.From, (float)e.To, Draw.Out(k)), (float)e.Y, (float)e.Z); float z = (float)e.Scale * q.z, bob = 1 + .05f * Mathf.Sin(k * Mathf.PI), v = (1 - k) * (1 - k);
-                D.Block.SetVector("_P", new Vector4(Mathf.Clamp01(k / (float)e.In), Mathf.Clamp01((k - (float)e.Out) / (1 - (float)e.Out)), .2f * (.35f + v), f.seed)); D.Block.SetVector("_C", DemonC[K]); D.Block.SetVector("_Ey", e.Pose <= 4 ? (Vector4)Eyes[K][e.Pose - 1] : new Vector4(9, 9, 0, 0)); D.Block.SetFloat("_Asp", m.w / (float)m.h); D.Block.SetFloat("_Up", e.Rise ? 1 : 0); var im = m.st; m.st = 4096; D.Sprite(n, p => new Vector2(q.x + (p.x - w * .62f) * z * e.M, q.y + (p.y - h) * z * bob), mForm, 0); m.st = im;
+                var e = f.e; e.At(f.t, out int pose, out int M, out double x, out double since, out bool fast, out double speed); string n = "st_" + K + "_" + pose; if (!Art.Has(n)) continue; bool full = pose == 0; var m = Art.Images[n]; float w = m.w * m.k, h = m.h * m.k; var q = D.Proj((float)x, (float)e.Y, (float)e.Z);
+                float z = (float)(full ? Mathf.Min((float)e.Scale, 580 / h) : e.Scale) * q.z, j = full ? 0 : Mathf.Exp(-(float)since / 3.2f), sx = 1 + j * (fast ? .22f : -.07f) + .012f * Mathf.Sin(f.t * .22f), sy = 1 - j * (fast ? .10f : -.08f), ax = full ? .62f : .617f, smear = .1f * (pose == 4 ? 1.3f : fast ? .6f : .15f) + Mathf.Min(.05f, (float)speed * .002f);
+                D.Block.SetVector("_P", new Vector4(Mathf.Clamp01(f.t / (float)e.In), Mathf.Clamp01((f.t - (float)e.Out) / (float)(e.Life - e.Out)), smear, f.seed)); D.Block.SetVector("_C", DemonC[K]); D.Block.SetVector("_Ey", full ? new Vector4(9, 9, 0, 0) : (Vector4)Art.Eyes[K * 8 + pose - 1]); D.Block.SetFloat("_Asp", m.w / (float)m.h); D.Block.SetFloat("_Up", e.Rise ? 1 : 0); var im = m.st; m.st = 4096; D.Sprite(n, p => new Vector2(q.x + (p.x - w * ax) * z * sx * M, q.y + (p.y - h) * z * sy), mForm, 0); m.st = im;
             }
         }
     }

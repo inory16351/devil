@@ -151,9 +151,9 @@ void main(){float sd=p.w;bool U=up>.5;float ax=U?1.-v.y:1.-v.x,cr=U?v.x:v.y;floa
  for(int i=1;i<=7;i++){float q=float(i)/7.;sm=max(sm,A(v+(U?vec2(0.,-q*.05):vec2(q*(p.z*.9+.02),0.)))*step(q*.9+.08,st*1.35));}
  float e=.0045,rim=a*(1.-min(A(v+vec2(-e,-e*asp)),A(v+vec2(e*.4,-e*asp*1.4))));
  float g0=in_*out_;float body=a*g0,tail=max(0.,sm-a)*g0;
- vec3 col=s.rgb*mix(.80,.96,a);col=mix(col,col*c*1.1,.10);col*=amb;col=mix(col,amb*.42,.16);col=mix(col,c*1.05,smoothstep(.3,.8,rim)*(.18+.62*smoothstep(.45,.95,U?1.-v.y:v.x)));
+ vec3 col=s.rgb*mix(.85,1.22,a);col=mix(col,col*c*1.1,.08);col*=mix(vec3(1.),amb,.7);col=mix(col,amb*.42,.08);col=mix(col,c*1.05,smoothstep(.3,.8,rim)*(.18+.62*smoothstep(.45,.95,U?1.-v.y:v.x)));
  vec2 q=(v-ey.xy)*vec2(asp,1.);float eye=exp(-dot(q*30.,q*30.))*g0*(1.-p.y);
- vec3 tc=mix(vec3(.014,.008,.020),c,step(.74,st)*.9);float al=max(body,tail*.92);vec3 r=mix(tc,col,step(.5,body))*al+c*eye*.9+vec3(1.,.8,.7)*eye*eye*.7;
+ vec3 tc=mix(vec3(.030,.018,.040),c*.8,step(.86,st)*.8);float al=max(body,tail*.92);vec3 r=mix(tc,col,step(.5,body))*al+c*eye*.9+vec3(1.,.8,.7)*eye*eye*.7;
  vec2 w=gl_FragCoord.xy/res;vec4 D=texture(tD,w);float key=texture(tC,w).a*step(.5,D.b/max(D.a,.001));vec2 hq=(vec2(w.x,1.-w.y)*vec2(1280.,720.)-hero.xy)/hero.z;float hm=1.-.90*key*smoothstep(1.,.8,length(hq*vec2(1.5,1.)));o=vec4(r,al)*hm;}`);
 // 공격 예고: 바닥에 붉은 물감을 붓으로 칠한다. m: x=모양(0 원, 1 줄, 2 남은 체력) y=차오른 정도 z=씨앗 w=길이 비율. k.a=남은 정도(마르며 털 사이부터 벗겨진다)
 const PT=prog(`layout(location=0)in vec2 p;layout(location=1)in vec2 q;layout(location=2)in vec4 c;layout(location=3)in vec4 m;out vec2 v;out vec4 k;out vec4 z;void main(){v=q;k=c;z=m;gl_Position=vec4(p.x/640.-1.,1.-p.y/360.,0,1);}`,`in vec2 v;in vec4 k,z;out vec4 o;uniform sampler2D tC;uniform vec2 res;

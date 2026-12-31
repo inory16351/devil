@@ -18,4 +18,5 @@ for d in D:
     I[d['n']]='data:image/webp;base64,'+base64.b64encode(b.getvalue()).decode()
 RU=open('../전투_시험/강화.js').read(); MI=re.search(r'const MIND=.*?;\n',RU)[0]
 h=open('틀.html').read().replace('/*MIND*/',MI).replace('/*DATA*/',json.dumps(D,ensure_ascii=False)).replace('/*SIT*/',json.dumps(SIT,ensure_ascii=False)).replace('/*IMG*/',json.dumps(I,ensure_ascii=False))
+import sys; sys.path.insert(0,'..'); from UI_넣기 import css; h=h.replace('/*UICSS*/',css())
 open('../../악마_설득_시험.html','w').write(h); print(len(h)//1024,'KB')

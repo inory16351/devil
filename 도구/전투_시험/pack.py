@@ -56,7 +56,7 @@ def fade(f,b=0):
     a=np.asarray(Image.open(f).convert('RGB'))[...,1].astype(float); c=a.shape[1]//6; n=a.shape[0]//c*6; v=np.array([a[k//6*c:(k//6+1)*c,k%6*c:(k%6+1)*c].sum() for k in range(n)]); v/=v.max()
     b=b or int(np.argwhere(v>.9).max()); w=np.maximum.accumulate(v[b:][::-1])[::-1]; w=w-np.arange(len(w))*1e-6; e=int(np.argmax(w<.004)) or len(w)-1; w=w[:e+1]
     return dict(n=n,b=b,m=[round(float(b+np.interp(-w[0]*(1-u/16)**1.6,-w,np.arange(e+1))),2) for u in range(17)])
-for f in sorted(glob.glob(I+'이펙트_연속그림/획_*.webp')): FW[os.path.basename(f)[2:-5]]=fade(f,16 if '못' in f or '_nail' in f else 0); o['fw_'+os.path.basename(f)[2:-5]]=dict(k=1,st=9999,src='data:image/webp;base64,'+base64.b64encode(open(f,'rb').read()).decode())
+for f in sorted(glob.glob(I+'이펙트_연속그림/획_*.webp')): FW[os.path.basename(f)[2:-5]]=fade(f,16 if '_nail' in f else 0); o['fw_'+os.path.basename(f)[2:-5]]=dict(k=1,st=9999,src='data:image/webp;base64,'+base64.b64encode(open(f,'rb').read()).decode())
 # 외로움이 보내는 인형. 1 엿보기 2 달리기 3 뛰어오르기 4 매달리기
 a,f=cut(I+'악마/외로움/인형.png')
 for q in range(4):
@@ -75,13 +75,23 @@ add('altar',Image.open(I+'화면/맵_제단.png'),1.35,400)
 R=lambda p:open(p).read()
 def calm(m):   # 노란 부위가 형광처럼 뜨지 않게 채도와 밝기를 누른다
     a=np.asarray(m).astype(float); r,g,b=a[...,0],a[...,1],a[...,2]; y=np.clip((np.minimum(r,g)-b)/90,0,1)[...,None]*(np.abs(r-g)<70)[...,None]; l=(r*.3+g*.59+b*.11)[...,None]; a[...,:3]=a[...,:3]*(1-y)+(l+(a[...,:3]-l)*.55)*np.array([1.02,.95,.92])*.88*y; return Image.fromarray(a.clip(0,255).astype('uint8'),'RGBA')
-# 공격 형상과 회피 전신 그림. 형상은 뒤로 번질 자리를 왼쪽에 비워 둔다
-for n in ['허기','탐욕','게으름','원한','외로움']:
-    for q in '1234':
-        f=f'{I}악마/{n}/공격_{q}.png'
-        if os.path.exists(f): m=calm(Image.open(f)); w=round(m.width*1.32); b=Image.new('RGBA',(w,m.height+24),(12,9,16,0)); b.paste(m,(w-m.width-12,24)); add(f'st_{["허기","탐욕","게으름","원한","외로움"].index(n)}_{q}',b,1.55,48)
-    f=f'{I}악마/{n}/진화_3.png'  # 현신 때 온몸을 드러내는 그림
-    if os.path.exists(f): m=calm(Image.open(f)); w=round(m.width*1.32); b=Image.new('RGBA',(w,m.height+24),(12,9,16,0)); b.paste(m,(w-m.width-12,24)); add(f'st_{["허기","탐욕","게으름","원한","외로움"].index(n)}_5',b,1.35,48)
+# 악마 동작 시트: 여덟 장을 같은 크기의 틀에 발밑을 맞춰 자른다. 왼쪽에는 뒤로 번질 자리를 비워 둔다
+# 1 솟음 2 일어섬 3 웅크림 4 뻗음 5 닿음 6 지나감 7 돌아봄 8 흩어짐. EYE는 틀 안에서 눈이 있는 자리(비율), 9는 감은 눈
+SEE=dict(허기=[(154,203),(328,148),(520,110),(732,99),(158,339),(340,355),(520,367),0],탐욕=[(115,203),(307,125),(519,88),(727,122),(122,347),(317,347),(504,350),0],게으름=[0]*8,원한=[(110,187),(305,140),(492,112),(693,128),(106,340),(303,345),(497,347),(682,407)],외로움=[(110,210),(302,122),(500,102),(707,143),(112,370),(342,368),(500,335),(687,452)])
+CW,CH,CL,EYE=600,440,140,[]
+for n in SEE:
+    m=Image.open(f'{I}악마/{n}/동작_시트.png').convert('RGB'); a=np.asarray(m).astype(float); ex=a[...,1]-np.maximum(a[...,0],a[...,2]); al=np.clip(1-(ex-20)/90,0,1); ix=nd.distance_transform_edt(al<.98,return_distances=False,return_indices=True); a=np.dstack([a[tuple(ix)],al*255]); H,W=al.shape; w,h=W//4,H//2
+    lab,c=nd.label(nd.binary_dilation(al>.4,iterations=2)); at=nd.center_of_mass(al>.4,lab,range(1,c+1)); ey=[]
+    for r in range(2):
+        own=[np.isin(lab,[k+1 for k,(y,x) in enumerate(at) if int(y//h)==r and int(x//w)==q]) for q in range(4)]; foot=max(np.argwhere(o.any(1)).max() for o in own)
+        for q in range(4):
+            t=np.zeros((CH,CW,4)); t[...,:3]=(12,9,16); y0=foot+9-CH; x0=q*w+w//2-CL-(CW-CL)//2; Y,X=np.nonzero(own[q]); y,x=Y-y0,X-x0; k=(y>=0)&(y<CH)&(x>=0)&(x<CW); t[y[k],x[k]]=a[Y[k],X[k]]; assert k.mean()>.999,(n,r,q,k.mean())
+            add(f'st_{list(SEE).index(n)}_{r*4+q+1}',calm(Image.fromarray(t.astype('uint8'),'RGBA')),1.15,48); e=SEE[n][r*4+q]; ey.append([round((e[0]*2-x0)/CW,3),round((e[1]*2-y0)/CH,3)] if e else [9,9])
+    EYE.append(ey)
+# 현신 때 온몸을 드러내는 그림과 회피 전신 그림
+for n in SEE:
+    f=f'{I}악마/{n}/진화_3.png'
+    if os.path.exists(f): m=calm(Image.open(f)); w=round(m.width*1.32); b=Image.new('RGBA',(w,m.height+24),(12,9,16,0)); b.paste(m,(w-m.width-12,24)); add(f'st_{["허기","탐욕","게으름","원한","외로움"].index(n)}_0',b,1.35,48)
 for d in DN:
     for q in '12345':
         f=f'{I}주인공_부위/회피/{DN[d]}_{q}.png'
@@ -101,4 +111,4 @@ for i,rn in enumerate(SKY):
     A,B=f'{I}배경/{rn}_가운데.png',f'{I}배경/{rn}_가까운.png'
     for j,(f,z,mv,fog,bl) in enumerate([(A,.52,.72,.82,2.2),(A,.95,.42,.59,.9),(B,.80,.16,.35,0)]):
         if os.path.exists(f): b=io.BytesIO(); band(f,SKY[rn],z,mv,fog,bl,j).save(b,'WEBP',quality=82); BG[f'{i}_{j}']='data:image/webp;base64,'+base64.b64encode(b.getvalue()).decode()
-h=R('game.html').replace('/*GFX*/',R('gfx.js')+R('방.js').split('if(typeof module')[0]+R('layers.js').replace('/*BGI*/{}',json.dumps(BG))+R('fluid.js')).replace('/*GAME*/',R('강화.js').split('if(typeof module')[0]+R('game.js').replace('/*DEMON*/',R('악마.js'))).replace('/*IMG*/{}',json.dumps(o)).replace('/*FW*/{}',json.dumps(FW)).replace('/*JOINT*/{}',R('joints.json')).replace('/*EJ*/{}',json.dumps(E)); open('../../전투_손맛_시험.html','w').write(h); print(len(h)//1024,'KB')
+h=R('game.html').replace('/*GFX*/',R('gfx.js')+R('방.js').split('if(typeof module')[0]+R('layers.js').replace('/*BGI*/{}',json.dumps(BG))+R('fluid.js')).replace('/*GAME*/',R('강화.js').split('if(typeof module')[0]+R('game.js').replace('/*DEMON*/',R('악마.js'))).replace('/*IMG*/{}',json.dumps(o)).replace('/*FW*/{}',json.dumps(FW)).replace('/*EYE*/[]',json.dumps(EYE)).replace('/*JOINT*/{}',R('joints.json')).replace('/*EJ*/{}',json.dumps(E)); open('../../전투_손맛_시험.html','w').write(h); print(len(h)//1024,'KB')

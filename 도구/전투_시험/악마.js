@@ -3,7 +3,7 @@
 // 세기는 강화.js 가 연 노드로 계산하고, 여기서는 움직임과 피해와 이펙트만 다룬다.
 let nd=RUNQ?RUNQ.ranks:window.NDN??[0,3,10][lv],br=RUNQ?RUNQ.br:window.BRN||0;if(RUNQ)dm=RUNQ.dm;
 // 블렌더에서 구운 획 이펙트. a=발밑 기준점, w=그림 한 변의 칸 수
-const FXS={slash:{},claw:{},bite:{},heavy:{},stab:{},noose:{},clash:{},dash:{},ring:{},split:{},crown:{a:-.62},coins:{},pool:{},harden:{a:-.48},nail:{a:-.48},spikes:{}};
+const FXS={slash:{},claw:{},bite:{},heavy:{},stab:{},noose:{},clash:{},dash:{},ring:{},split:{},crown:{a:-.66},coins:{},pool:{},harden:{a:-.60},nail:{a:-.40},spikes:{a:-.68}};
 // u=한 칸의 크기, hold=멈춰 있을 장면, gd=바닥에 깔기
 // 절정까지는 구운 속도 그대로, 그 뒤는 TAIL 장면만큼 늘려 천천히 부서지게 한다
 const FW=/*FW*/{},TAIL=26,frameOf=e=>{const w=FW[e.n],f=max(0,e.t/e.l*w.n);if(f<=w.b)return f;const u=min(15.999,(f-w.b)/(TAIL*w.n/24)*16),i=floor(u);return mix(w.m[i],w.m[i+1],u-i)};
@@ -22,11 +22,11 @@ const inR=(x,z,r)=>foes.filter(f=>alive(f)&&hypot(f.x-x,(f.z-z)*1.15)<r+20);
 // 적이 죽을 때마다 부른다
 const slow4=(f,n)=>{f.slowT=max(f.slowT||0,n)},others=(f,r=1e9)=>foes.filter(o=>o!=f&&alive(o)&&hypot(o.x-f.x,o.z-f.z)<r).sort((a,b)=>hypot(a.x-f.x,a.z-f.z)-hypot(b.x-f.x,b.z-f.z));
 // 좁은 범위로 터지는 곁다리 공격. 획 이펙트 하나와 짧은 빛만 쓴다
-function burst(x,z,r,d,n,by='proc',o={}){fxs(n,x,n=='ring'?1:50,z-6,r*.36,{l:30,gd:n=='ring'?1:0,...o});glow(x,z,r*2.6,.6,DC().h,16);SND.chomp();shake(.2,0,-1);for(const q of inR(x,z,r))hurtF(q,d,by)}
+function burst(x,z,r,d,n,by='proc',o={}){fxs(n,x,n=='ring'?1:n=='spikes'?3:50,z-6,r*.36,{l:30,gd:n=='ring'?1:0,...o});glow(x,z,r*2.6,.6,DC().h,16);SND.chomp();shake(.2,0,-1);for(const q of inR(x,z,r))hurtF(q,d,by)}
 // 핵심 노드 조건에 들어가는 처치 수를 악마마다 다르게 센다
 const counts=f=>dm==0?f.by=='parry':dm==2?pools.some(o=>hypot(f.x-o.x,(f.z-o.z)*1.15)<o.r+20):dm==3?f.hitMe:0;
 function onKill(f){AU.kills++;AU.lull=0;if(counts(f))RS.prog++;const S=STAT(),n=f.nails||0;
- if(dm==0&&S.f[4])AU.gauge=min(1,AU.gauge+.25*S.f[4]);if(dm==0&&S.f[5]&&f.bit>0)later(8,()=>burst(f.x,f.z,130*S.area,S.dmg*S.f[5],'split','proc',{u:46*S.area,l:36}));for(const e of f.ne||[])e.hold=0;f.nails=0;if(S.curse&&n)for(const o of foes.filter(o=>o!=f&&alive(o)).sort((a,b)=>hypot(a.x-f.x,a.z-f.z)-hypot(b.x-f.x,b.z-f.z)).slice(0,S.curse))later(8,()=>nailIn(o,S,n,0))}
+ if(dm==0&&S.f[4])AU.gauge=min(1,AU.gauge+.25*S.f[4]);if(dm==0&&S.f[5]&&f.bit>0)later(8,()=>burst(f.x,f.z,130*S.area,S.dmg*S.f[5],'split','proc',{u:33*S.area,l:36}));for(const e of f.ne||[])e.hold=0;f.nails=0;if(S.curse&&n)for(const o of foes.filter(o=>o!=f&&alive(o)).sort((a,b)=>hypot(a.x-f.x,a.z-f.z)-hypot(b.x-f.x,b.z-f.z)).slice(0,S.curse))later(8,()=>nailIn(o,S,n,0))}
 function onHurt(f){const S=STAT();if(S.revenge&&f&&alive(f))later(10,()=>nailIn(f,S,S.revenge,S.pd,'proc'))}
 // 패링과 아슬아슬한 회피에 붙는 노드 효과
 function onParry(f,perfect){const S=STAT();if(dm==3&&S.f[5])later(16,()=>nailIn(f,S,S.f[5],0));if(dm==4&&perfect&&S.f[5])for(let i=0;i<S.f[5];i++)dolls.push({x:P.x,z:P.z,f,t:-20-i*6,st:0,S,n:0,ph:i*2})}
@@ -82,7 +82,7 @@ const SIG=[
  (p,x,z,m,s,S)=>fxs('bite',x,66,z-10,[44,50,66][p]*s,{l:[30,28,38][p],fl:p==1?-m:m}),
  (p,x,z,m,s,S)=>{p<2?fxs('claw',x,70,z-10,[42,46][p]*s,{l:32,fl:p?-m:m}):fxs('coins',x,60,z-10,62*s,{l:46})},
  (p,x,z,m,s,S)=>{p<2?fxs('heavy',x,64,z-10,[44,48][p]*s,{l:46,fl:p?-m:m}):0},
- (p,x,z,m,s,S)=>{if(p==1)for(let i=0;i<3;i++)fxs('nail',x+(i-1)*46*s,20,z-10-i,30*s,{l:36,t:-i*3,fl:i%2?1:-1});else fxs(p?'spikes':'stab',x,66,z-10,[44,0,60][p]*s,{l:[36,0,34][p],fl:m})},
+ (p,x,z,m,s,S)=>{if(p==1)for(let i=0;i<3;i++)fxs('nail',x+(i-1)*46*s,20,z-10-i,30*s,{l:36,t:-i*3,fl:i%2?1:-1});else fxs(p?'spikes':'stab',x,p?3:66,z-10,[44,0,46][p]*s,{l:[36,0,34][p],fl:m})},
  (p,x,z,m,s,S)=>fxs('noose',x,66,z-10,[42,46,60][p]*s,{l:[36,34,40][p],fl:p==1?-m:m})];
 // 마무리에 얹히는 악마의 능력
 function finish(f,S,x,z){if(dm==1){const n=pile.length;pile=[];hurtF(f,n*.25*S.dmg,'parry');S.n=n}
@@ -92,10 +92,10 @@ function finish(f,S,x,z){if(dm==1){const n=pile.length;pile=[];hurtF(f,n*.25*S.d
 const FIN=[27,40,48];
 function giant(d){const q=G,f=q.f,o=q.t;if(q.pw>3)return showTick(d);q.t+=d*(o>=0&&o<11?.5:1);const t=q.t,al=foes.includes(f)&&f.st!='dead',S=q.S??=STAT(),v=S.tier,s=(q.pw>1?1:.78)*[.80,1,1.18][v],K=s*FXK,m=q.m,F=FIN[v],at=n=>o<n&&t>=n;if(t<13&&al){q.sx=mix(q.sx,f.x,.4);q.sz=mix(q.sz,f.z,.4)}q.x=q.sx;q.z=q.sz;const x=q.sx,z=q.sz;
  if(at(0)){SND.maw();if(v)fxs('crown',x-m*100,0,z+16,40*K,{l:34})}
- if(at(2))form(1,x-m*120,0,z+6,m,.92*s,[-30,20],36,{i:.28,o:.36});
- if(at(14)){form(2,x,6,z-4,m,.95*s,[-340,210],30,{sm:.30,i:.05,o:.24});SIG[dm](0,x,z,m,K,S);chomp(S)}
- if(v&&at(27)){form(v>1?3:2,x,20,z-4,-m,.92*s,[-330,250],30,{sm:.32,i:.05,o:.22});SIG[dm](1,x,z,m,K,S);stopF(4);shake(.35,-m,0);SND.chomp();glow(x,z,280,.7,DC().h,16);if(al)hurtF(f,.8*S.dmg,'parry')}
- if(v>1&&at(36))form(4,x-m*104,0,z+30,m,1.12*s,[-30,40],48,{i:.18,o:.40});
+ if(at(2)){const hit=v?[12,25,F-2]:[12,F-2],ks=[],B=90*s;let D=m,X=x-D*230*s;hit.forEach((h,i)=>{ks.push(...(i?[[h-8,7,X,D],[h-5,3,X,D]]:[[0,1,X,D],[3,2,X,D],[6,3,X,D]]),[h-3,4,X-D*14*s,D],[h,5,x-D*B,D]);if(i<hit.length-1){X=x+D*120*s;ks.push([h+3,6,x-D*B*.6,D]);D=-D}else ks.push([h+9,6,x-D*B*.8,D],[h+18,8,x-D*B*.7,D])});q.act=form(ks,0,z+6,BODY*s,F+42,{sm:.10})}
+ if(q.act&&t>=2&&t<F)q.act.t=t-2;
+ if(at(14)){SIG[dm](0,x,z,m,K,S);chomp(S)}
+ if(v&&at(27)){SIG[dm](1,x,z,m,K,S);stopF(4);shake(.35,-m,0);SND.chomp();glow(x,z,280,.7,DC().h,16);if(al)hurtF(f,.8*S.dmg,'parry')}
  if(dm==2&&v&&at(F-19)&&al)fxs('harden',x,2,z-14,34*K,{l:36});if(dm==1&&at(F-9))for(const c of pile)bul.length<40&&sparks(c.x,10,c.z,2,atan2(z-c.z,x-c.x),.1,24,DC().c);
  if(at(F)){SIG[dm](2,x,z,m,K,S);if(v>1)fxs('ring',x,1,z,52*K,{l:34,gd:1});stopF(7);shake(.6,m,0);SND.snap();glow(x,z,440,1.3,DC().h,26);if(al){finish(f,S,x,z);if(f.st=='grab'){f.x=x+m*30;f.z=z;f.y=60;if(f.hp<=.01)kill(f);f.vx=m*13;f.vz=rr(-3,3);f.vy=9;f.vr=m*.30;if(f.st!='dead'){f.st='stag';f.t=0;f.len=66;f.flash=.8}}}}
  if(t>F+18){G=null;Dm.st='lurk';Dm.t=0}}
@@ -104,8 +104,8 @@ function chomp(S){const f=G.f,b=G.pw,x=f.x,z=f.z;cnt.bite++;const w=S.parry[b]*P
 function showTick(d){const q=G,o=q.t,S=q.S??=STAT();if(o<-8){const L=foes.filter(alive);q.cx=L.reduce((a,f)=>a+f.x,0)/(L.length||1);q.cz=min(max(...L.map(f=>f.z),P.z)+50,cam.z+190);q.mz=L.reduce((a,f)=>a+f.z,0)/(L.length||1);q.sx=q.cx;q.sz=q.cz-60}q.body=1;q.t+=d;const t=q.t,at=n=>o<n&&t>=n,m=q.m;q.x=q.sx;q.z=q.sz;q.dim=E3.out(cl((t+12)/16))*(1-E3.io(cl((t-74)/18)));
  for(const f of foes)if(alive(f)&&t<60){if(f.st!='grab'){f.st='stag';f.vx=f.vz=0;f.len=90}f.t=0}marks=[];
  if(at(-6)){SND.maw();fxs('crown',q.cx,0,q.cz+20,78,{l:44})}
- if(at(4)){const M=T['st_'+dm+'_5'];M&&form(5,q.cx,0,q.cz,m,min(.84,580/(M.h*M.k)),[0,0],104,{i:.21,o:.62,rise:1})}
- if(at(34)){stopF(10);shake(1,0,-1);punch(.12,q.cx,q.cz-60);light(1,DC().h,q.cx,q.cz-60);SND.perfect();fxs('split',q.cx,60,q.mz-20,104,{l:44,fl:m});for(const[i,f]of foes.filter(alive).entries())later(6+i*4,()=>{SIG[dm](2,f.x,f.z,m,.9,S);if(dm==2)fxs('harden',f.x,2,f.z-14,30,{l:36,t:16});hurtF(f,S.parry[4],'parry');finish(f,S,f.x,f.z);SND.chomp();shake(.6,m,0);if(f.st!='dead'){f.vy=8;f.vx=rr(-8,8)}})}
+ if(at(4)){const M=T['st_'+dm+'_0'];M&&form([[0,0,q.cx,m]],0,q.cz,min(.84,580/(M.h*M.k)),104,{i:22,o:64,rise:1})}
+ if(at(34)){stopF(10);shake(1,0,-1);punch(.12,q.cx,q.cz-60);light(1,DC().h,q.cx,q.cz-60);SND.perfect();fxs('split',q.cx,60,q.mz-20,80,{l:44,fl:m});for(const[i,f]of foes.filter(alive).entries())later(6+i*4,()=>{SIG[dm](2,f.x,f.z,m,.9,S);if(dm==2)fxs('harden',f.x,2,f.z-14,30,{l:36,t:16});hurtF(f,S.parry[4],'parry');finish(f,S,f.x,f.z);SND.chomp();shake(.6,m,0);if(f.st!='dead'){f.vy=8;f.vx=rr(-8,8)}})}
  if(t>94){G=null;Dm.st='lurk';Dm.t=0}}
 // ---------- 성장 고르기 (시험판) ----------
 // 악마 노드는 누를 때마다 한 단계씩 오르고 셋을 넘으면 닫힌다. 주인공 노드는 앞에서부터 차례로 열린다

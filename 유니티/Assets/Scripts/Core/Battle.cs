@@ -35,7 +35,17 @@ namespace Pact
         public string Name; public double X, Y, Z, Size, Life = 34, Delay, Hold, Dx, Dz, Ox, Oy, Oz; public int Flip = 1; public bool Ground, Aimed; public Tone Tone; public Foe Follow;
     }
     /// <summary>악마의 형상. 자세 1 솟음, 2 돌진, 3 지나감, 4 덮침, 5 온몸.</summary>
-    public sealed class FormEvent { public int Pose, M; public double X, Y, Z, Scale, From, To, Life, In, Out; public bool Rise; }
+    public struct ActKey { public double T, X; public int Pose, M; public ActKey(double t, int pose, double x, int m) { T = t; Pose = pose; X = x; M = m; } }
+    // 어둠에서 나온 악마. 한 마리가 Keys를 따라 자세를 이어 가며 움직인다. Time이 0 이상이면 그 시각에 맞춘다(전투가 멈추면 같이 멈춘다)
+    public sealed class FormEvent
+    {
+        public List<ActKey> Keys; public double Y, Z, Scale, Life, In = 6, Out, Time = -1; public bool Rise;
+        public void At(double t, out int pose, out int m, out double x, out double since, out bool fast, out double speed)
+        {
+            int i = 0; while (i < Keys.Count - 1 && t >= Keys[i + 1].T) i++; var a = Keys[i]; var b = i < Keys.Count - 1 ? Keys[i + 1] : a; double w = b.T - a.T, u = w > 0 ? M.Clamp((t - a.T) / w) : 1;
+            pose = a.Pose; m = a.M; since = t - a.T; fast = pose == 4 || pose == 5; x = M.Mix(a.X, b.M == a.M ? b.X : a.X, fast ? M.Out(u) : M.IO(u)); speed = Math.Abs(b.X - a.X) / Math.Max(1, w);
+        }
+    }
 
     public sealed class EnemyDef { public double Scale, Hp, Wind, Recover, Far, Speed, Shadow, Fly, Duration, Line, LockAt; }
 
@@ -169,8 +179,8 @@ namespace Pact
             double dx = x0 - P.X, dz = z0 - P.Z, n = M.Hypot(dx, dz); if (n < 8) { dx = f.X - P.X; dz = f.Z - P.Z; n = M.Hypot(dx, dz); if (n == 0) n = 1; } dx /= n; dz /= n;
             double x = P.X + dx * 66, z = P.Z + dz * 60; Face(f.X - P.X, f.Z - P.Z); Set(HeroState.Command); P.Result = perfect ? 2 : 1; P.Vx = -dx * (perfect ? 13 : 11); P.Vz = -dz * (perfect ? 10 : 9);
             Stop(perfect ? 12 : 7); OnLight?.Invoke(perfect ? Tone.Parry : Tone.Demon, perfect ? .45 : .35); OnShake?.Invoke(perfect ? .8 : .45, -dx, -dz); OnZoom?.Invoke(perfect ? .16 : .07, x, z); if (perfect) { Slow = 16; SlowTo = .3; }
-            var S = Stat(); if (S.Tier > 1 && perfect) Form(4, P.X - (dx < 0 ? -1 : 1) * 96, 0, P.Z + 40, dx < 0 ? -1 : 1, 1.02, -30, 34, 46, .15, .38);
-            Fx("clash", x + dx * 10, 74, z + dz * 8 - 4, perfect ? new[] { 50, 54, 58 }[S.Tier] : 34, life: perfect ? 34 : 24, tone: perfect ? Tone.Parry : Tone.Demon, dx: dx, dz: dz);
+            var S = Stat();
+            Fx("clash", x + dx * 10, 74, z + dz * 8 - 4, perfect ? new[] { 36, 39, 42 }[S.Tier] : 25, life: perfect ? 28 : 22, tone: perfect ? Tone.Parry : Tone.Demon, dx: dx, dz: dz);
             Gauge = Math.Min(1, Gauge + (perfect ? .5 : .25)); if (perfect) { full++; if (Hero.Relight && ++P.Relit % 5 == 0) Heal(1); }
             P.Chain = Hero.Chain && Frame - P.LastParry < 130 ? Math.Min(3, P.Chain + 1) : 0; P.LastParry = Frame; parryMul = Hero.Deep * (1 + .2 * P.Chain) * (perfect ? 1 : Hero.Back);
             if (Hero.Wide) foreach (var o in Foes) if (o != f && o.Alive && o.State != FoeState.Grab && M.Hypot(o.X - P.X, o.Z - P.Z) < 230) { double a = o.X - P.X, b = o.Z - P.Z, m = M.Hypot(a, b); if (m == 0) m = 1; Stagger(o, 50); o.Vx = a / m * 11; o.Vz = b / m * 9; Marks.RemoveAll(q => q.F == o); }
@@ -230,9 +240,9 @@ namespace Pact
             var e = new FxEvent { Name = name, X = x, Y = y, Z = z, Size = size, Life = life, Ground = ground, Tone = tone, Flip = flip, Dx = dx, Dz = dz, Aimed = dx != 0 || dz != 0, Delay = delay, Hold = hold, Follow = follow, Ox = ox, Oy = oy, Oz = oz };
             OnFx?.Invoke(e); return e;
         }
-        void Form(int pose, double x, double y, double z, int m, double s, double from, double to, double life, double fadeIn, double fadeOut, bool rise = false)
+        FormEvent Form(List<ActKey> keys, double y, double z, double scale, double life, double fadeIn = 6, double fadeOut = -1, bool rise = false)
         {
-            double b = pose < 5 ? .56 : 1; OnForm?.Invoke(new FormEvent { Pose = pose, X = x, Y = y, Z = z, M = m, Scale = s * b, From = from * b, To = to * b, Life = life, In = fadeIn, Out = fadeOut, Rise = rise });
+            var e = new FormEvent { Keys = keys, Y = y, Z = z, Scale = scale, Life = life, In = fadeIn, Out = fadeOut < 0 ? life - 22 : fadeOut, Rise = rise }; OnForm?.Invoke(e); return e;
         }
     }
 }

@@ -8,7 +8,7 @@ namespace Pact
     public sealed class Bullet { public Foe F; public double X, Y, Z, Vx, Vz, T, D; public int Hop; public DemonStat S; public bool Done; }
     public sealed class Pool { public double X, Z, R, T, L = 330; public DemonStat S; public FxEvent E; public bool Done; }
     public sealed class Doll { public Foe F; public double X, Z, T, Phase; public int State, Hits, Jumps, M = 1; public DemonStat S; public bool FromParry, NoPull, Done; }
-    public sealed class Giant { public Foe F; public int Power, M; public double T = -13, X, Z, Cx, Cz, Mz, Dim; public DemonStat S; public bool Body; }
+    public sealed class Giant { public Foe F; public int Power, M; public double T = -13, X, Z, Cx, Cz, Mz, Dim; public DemonStat S; public bool Body; public FormEvent Act; }
 
     // 악마의 공격. 전부 자동으로 나간다. 평소 공격, 확률 공격, 권능, 호응, 패링 연계, 현신이 있다
     public sealed partial class Battle
@@ -34,7 +34,7 @@ namespace Pact
         void Kill(Foe f) { if (f.State == FoeState.Dead) return; Result.Kills++; if (f.Aura != null) f.Aura.Hold = 0; KillNodes(f); f.State = FoeState.Dead; f.T = 0; f.Vq = -.12; OnSound?.Invoke("kill", 1); }
         void Burst(double x, double z, double r, double d, string n, string by = "proc", double size = 0, double y = 50, double life = 30)
         {
-            Fx(n, x, n == "ring" ? 1 : y, z - 6, size > 0 ? size : r * .36, life: life, ground: n == "ring"); OnSound?.Invoke("chomp", 1); OnShake?.Invoke(.2, 0, -1); foreach (var q in InRange(x, z, r)) Hurt(q, d, by);
+            Fx(n, x, n == "ring" ? 1 : n == "spikes" ? 3 : y, z - 6, size > 0 ? size : r * .36, life: life, ground: n == "ring"); OnSound?.Invoke("chomp", 1); OnShake?.Invoke(.2, 0, -1); foreach (var q in InRange(x, z, r)) Hurt(q, d, by);
         }
 
         // ---------- 노드 효과 ----------
@@ -42,7 +42,7 @@ namespace Pact
         void KillNodes(Foe f)
         {
             kills++; lull = 0; if (Counts(f)) Result.Progress++; var S = Stat(); int n = f.Nails;
-            if (Kind == DemonKind.Hunger && S.F[4] > 0) Gauge = Math.Min(1, Gauge + .25 * S.F[4]); if (Kind == DemonKind.Hunger && S.F[5] > 0 && f.Bitten > 0) After(8, () => Burst(f.X, f.Z, 130 * S.Area, S.Dmg * S.F[5], "split", size: 46 * S.Area, life: 36));
+            if (Kind == DemonKind.Hunger && S.F[4] > 0) Gauge = Math.Min(1, Gauge + .25 * S.F[4]); if (Kind == DemonKind.Hunger && S.F[5] > 0 && f.Bitten > 0) After(8, () => Burst(f.X, f.Z, 130 * S.Area, S.Dmg * S.F[5], "split", size: 33 * S.Area, life: 36));
             foreach (var e in f.NailFx) e.Hold = 0; f.NailFx.Clear(); f.Nails = 0; if (S.Curse > 0 && n > 0) foreach (var o in Others(f).Take(S.Curse)) After(8, () => Nail(o, S, n, 0));
         }
         void HurtNodes(Foe f) { var S = Stat(); if (S.Revenge > 0 && Here(f)) After(10, () => Nail(f, S, S.Revenge, S.Pd, "proc")); }
@@ -190,7 +190,7 @@ namespace Pact
                 case DemonKind.Hunger: Fx("bite", x, 66, z - 10, new[] { 44, 50, 66 }[p] * s, life: new[] { 30, 28, 38 }[p], flip: back); break;
                 case DemonKind.Greed: if (p < 2) Fx("claw", x, 70, z - 10, new[] { 42, 46 }[p] * s, life: 32, flip: back); else Fx("coins", x, 60, z - 10, 62 * s, life: 46); break;
                 case DemonKind.Sloth: if (p < 2) Fx("heavy", x, 64, z - 10, new[] { 44, 48 }[p] * s, life: 46, flip: back); break;
-                case DemonKind.Grudge: if (p == 1) for (int i = 0; i < 3; i++) Fx("nail", x + (i - 1) * 46 * s, 20, z - 10 - i, 30 * s, life: 36, delay: i * 3, flip: i % 2 == 1 ? 1 : -1); else Fx(p > 0 ? "spikes" : "stab", x, 66, z - 10, new[] { 44, 0, 60 }[p] * s, life: new[] { 36, 0, 34 }[p], flip: m); break;
+                case DemonKind.Grudge: if (p == 1) for (int i = 0; i < 3; i++) Fx("nail", x + (i - 1) * 46 * s, 20, z - 10 - i, 30 * s, life: 36, delay: i * 3, flip: i % 2 == 1 ? 1 : -1); else Fx(p > 0 ? "spikes" : "stab", x, p > 0 ? 3 : 66, z - 10, new[] { 44, 0, 46 }[p] * s, life: new[] { 36, 0, 34 }[p], flip: m); break;
                 default: Fx("noose", x, 66, z - 10, new[] { 42, 46, 60 }[p] * s, life: new[] { 36, 34, 40 }[p], flip: back); break;
             }
         }
@@ -204,16 +204,27 @@ namespace Pact
                 case DemonKind.Lonely: for (int i = 0; i < 1 + S.Num; i++) { double a = i * 2.4; Dolls.Add(new Doll { X = x + Math.Cos(a) * 110, Z = z + Math.Sin(a) * 80, F = f, S = S, Hits = 1, FromParry = true, Phase = i }); } break;
             }
         }
+        // 덮치는 동작. 어둠에서 솟아 웅크렸다가 뻗고, 되돌아오는 공격이 있으면 몸을 돌려 다시 친 뒤 가라앉는다
+        static List<ActKey> Lunge(double x, int m, double s, int[] hits)
+        {
+            var L = new List<ActKey>(); int D = m; double X = x - D * 230 * s, B = 90 * s;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                int h = hits[i]; if (i == 0) { L.Add(new ActKey(0, 1, X, D)); L.Add(new ActKey(3, 2, X, D)); L.Add(new ActKey(6, 3, X, D)); } else { L.Add(new ActKey(h - 8, 7, X, D)); L.Add(new ActKey(h - 5, 3, X, D)); }
+                L.Add(new ActKey(h - 3, 4, X - D * 14 * s, D)); L.Add(new ActKey(h, 5, x - D * B, D));
+                if (i < hits.Length - 1) { X = x + D * 120 * s; L.Add(new ActKey(h + 3, 6, x - D * B * .6, D)); D = -D; } else { L.Add(new ActKey(h + 9, 6, x - D * B * .8, D)); L.Add(new ActKey(h + 18, 8, x - D * B * .7, D)); }
+            }
+            return L;
+        }
         void TickGiant(double d)
         {
             var q = giant; if (q.Power > 3) { TickShow(d); return; } var f = q.F; double o = q.T; q.T += d * (o >= 0 && o < 11 ? .5 : 1); double t = q.T; bool al = Foes.Contains(f) && f.State != FoeState.Dead; var S = q.S ??= Stat(); int v = S.Tier, m = q.M;
             double s = (q.Power > 1 ? 1 : .78) * new[] { .80, 1, 1.18 }[v], K = s * .74; int F = new[] { 27, 40, 48 }[v]; bool At(double n) => o < n && t >= n;
             if (t < 13 && al) { q.X = M.Mix(q.X, f.X, .4); q.Z = M.Mix(q.Z, f.Z, .4); } double x = q.X, z = q.Z;
             if (At(0)) { OnSound?.Invoke("maw", 1); if (v > 0) Fx("crown", x - m * 100, 0, z + 16, 40 * K); }
-            if (At(2)) Form(1, x - m * 120, 0, z + 6, m, .92 * s, -30, 20, 36, .28, .36);
-            if (At(14)) { Form(2, x, 6, z - 4, m, .95 * s, -340, 210, 30, .05, .24); Signature(0, x, z, m, K); Chomp(S); }
-            if (v > 0 && At(27)) { Form(v > 1 ? 3 : 2, x, 20, z - 4, -m, .92 * s, -330, 250, 30, .05, .22); Signature(1, x, z, m, K); Stop(4); OnShake?.Invoke(.35, -m, 0); OnSound?.Invoke("chomp", 1); if (al) Hurt(f, .8 * S.Dmg, "parry"); }
-            if (v > 1 && At(36)) Form(4, x - m * 104, 0, z + 30, m, 1.12 * s, -30, 40, 48, .18, .40);
+            if (At(2)) q.Act = Form(Lunge(x, m, s, v == 0 ? new[] { 12, F - 2 } : new[] { 12, 25, F - 2 }), 0, z + 6, .66 * s, F + 42); if (q.Act != null && t >= 2) q.Act.Time = t < F ? t - 2 : -1;
+            if (At(14)) { Signature(0, x, z, m, K); Chomp(S); }
+            if (v > 0 && At(27)) { Signature(1, x, z, m, K); Stop(4); OnShake?.Invoke(.35, -m, 0); OnSound?.Invoke("chomp", 1); if (al) Hurt(f, .8 * S.Dmg, "parry"); }
             if (Kind == DemonKind.Sloth && v > 0 && At(F - 19) && al) Fx("harden", x, 2, z - 14, 34 * K, life: 36);
             if (At(F))
             {
@@ -234,10 +245,10 @@ namespace Pact
             q.Body = true; q.T += d; double t = q.T; int m = q.M; bool At(double n) => o < n && t >= n; q.Dim = M.Out(M.Clamp((t + 12) / 16)) * (1 - M.IO(M.Clamp((t - 74) / 18)));
             foreach (var f in Foes) if (f.Alive && t < 60) { if (f.State != FoeState.Grab) { Stagger(f, 90); f.Vx = f.Vz = 0; } f.T = 0; } Marks.Clear();
             if (At(-6)) { OnSound?.Invoke("maw", 1); Fx("crown", q.Cx, 0, q.Cz + 20, 78, life: 44); }
-            if (At(4)) Form(5, q.Cx, 0, q.Cz, m, .84, 0, 0, 104, .21, .62, true);
+            if (At(4)) Form(new List<ActKey> { new ActKey(0, 0, q.Cx, m) }, 0, q.Cz, .84, 104, 22, 64, true);
             if (At(34))
             {
-                Stop(10); OnShake?.Invoke(1, 0, -1); OnZoom?.Invoke(.12, q.Cx, q.Cz - 60); OnLight?.Invoke(Tone.Demon, 1); OnSound?.Invoke("perfect", 1); Fx("split", q.Cx, 60, q.Mz - 20, 104, life: 44, flip: m); int i = 0;
+                Stop(10); OnShake?.Invoke(1, 0, -1); OnZoom?.Invoke(.12, q.Cx, q.Cz - 60); OnLight?.Invoke(Tone.Demon, 1); OnSound?.Invoke("perfect", 1); Fx("split", q.Cx, 60, q.Mz - 20, 80, life: 44, flip: m); int i = 0;
                 foreach (var f in Foes.Where(f => f.Alive).ToList()) After(6 + i++ * 4, () => { Signature(2, f.X, f.Z, m, .9); if (Kind == DemonKind.Sloth) Fx("harden", f.X, 2, f.Z - 14, 30, life: 36); Hurt(f, S.Parry[4], "parry"); Finisher(f, S, f.X, f.Z); OnShake?.Invoke(.6, m, 0); if (f.State != FoeState.Dead) { f.Vy = 8; f.Vx = rnd.Range(-8, 8); } });
             }
             if (t > 94) giant = null;
