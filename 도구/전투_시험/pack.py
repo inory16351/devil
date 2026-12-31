@@ -1,20 +1,47 @@
-# 부위, 적, 소품을 압축해서 시험판 HTML 하나로 묶는다
+# 부위, 적, 사역마, 소품을 압축해서 시험판 HTML 하나로 묶는다
 import os,io,json,base64,numpy as np
-from PIL import Image
+from PIL import Image,ImageDraw,ImageFont
 from scipy import ndimage as nd
-os.chdir(os.path.dirname(os.path.abspath(__file__))); I='../../이미지/'; DN=dict(FR='앞오른쪽',FL='앞왼쪽',BR='뒤오른쪽',BL='뒤왼쪽'); PN=dict(armL='램프팔',armE='빈팔',leg1='다리1',leg2='다리2',head='머리',dress='원피스',lamp='램프',cord='끈'); part=lambda d,n:f'{I}주인공_부위/사선/{DN[d]}/{PN[n]}.png'; o={}
+os.chdir(os.path.dirname(os.path.abspath(__file__))); I='../../이미지/'; o={}
+DN=dict(FR='앞오른쪽',FL='앞왼쪽',BR='뒤오른쪽',BL='뒤왼쪽'); HN=dict(armL='램프팔',armE='빈팔',leg1='다리1',leg2='다리2',head='머리',dress='원피스',lamp='램프',cord='끈'); hero=lambda d,n:f'{I}주인공_부위/사선/{DN[d]}/{HN[n]}.png'
+NM={'sheep': '졸음 양', 'owl': '자장가 부엉이', 'judge': '망치 판사', 'crow': '저울 까마귀', 'tailor': '가위 마네킹', 'spider': '바늘 거미', 'ink': '먹물 서기', 'book': '무는 책'}
+PN={'body': '몸', 'head': '머리', 'leg1': '다리1', 'leg2': '다리2', 'leg3': '다리3', 'leg4': '다리4', 'wingA': '날개1', 'wingB': '날개2', 'armA': '팔1', 'armB': '팔2', 'panA': '접시1', 'panB': '접시2', 'up': '위표지', 'low': '아래표지', 'tongue': '혀', 'earA': '귀1', 'earB': '귀2'}
+def part(k,n): e,s=k.split('_'); s=dict(F='앞',B='뒤')[s]; return I+(f'악마/허기/사역마/{s}/' if e=='rab' else f'적/{NM[e]}/{s}/')+PN[n]+'.png'
 def add(n,i,k,st=16):
-    i=i.resize((round(i.width/k),round(i.height/k)),Image.LANCZOS); b=io.BytesIO(); i.save(b,'WEBP',quality=88,exact=False); o[n]=dict(k=k,st=st,src='data:image/webp;base64,'+base64.b64encode(b.getvalue()).decode())
+    i=i.resize((round(i.width/k),round(i.height/k)),Image.LANCZOS); b=io.BytesIO(); i.save(b,'WEBP',quality=86,exact=False); o[n]=dict(k=k,st=st,src='data:image/webp;base64,'+base64.b64encode(b.getvalue()).decode())
 def cut(p):
     a=np.asarray(Image.open(p).convert('RGB')).astype(float); b=(a[...,1]>a[...,0]*1.25+20)&(a[...,1]>a[...,2]*1.25+20); f=~b; ix=nd.distance_transform_edt(~nd.binary_erosion(f,iterations=2),return_distances=False,return_indices=True)
     return np.dstack([a[tuple(ix)],nd.gaussian_filter(nd.binary_erosion(f).astype(float),.8)*255]).astype('uint8'),f
 for d in('FR','FL','BR','BL'):
-    for n in('armL','armE','leg1','leg2','head','dress','lamp','cord'): add(f'{d}_{n}',Image.open(part(d,n)),2.5)
+    for n in('armL','armE','leg1','leg2','head','dress','lamp','cord'): add(f'{d}_{n}',Image.open(hero(d,n)),2.5)
 # 왼쪽 앞을 볼 때 앞팔 소매가 옷에 묻히지 않게 조금 어둡게 한다
-J=json.load(open('joints.json'))['FL']['armE']; a=np.asarray(Image.open(part('FL','armE'))).astype(float); Y,X=np.mgrid[:a.shape[0],:a.shape[1]]; ax=np.array(J[2])-J[0]; t=((X-J[0][0])*ax[0]+(Y-J[0][1])*ax[1])/(ax@ax); a[...,:3]*=np.where(t<.93,.91,1)[...,None]; add('FL_armE',Image.fromarray(a.astype('uint8'),'RGBA'),2.5)
-for n in('HF','HB'):
-    a,f=cut(I+'악마/허기/'+dict(HF='사선_앞_원본',HB='사선_뒤_원본')[n]+'.png'); s=nd.find_objects(f.astype(int))[0]; add(n,Image.fromarray(a[s],'RGBA'),2.2,22)
+J=json.load(open('joints.json'))['FL']['armE']; a=np.asarray(Image.open(hero('FL','armE'))).astype(float); Y,X=np.mgrid[:a.shape[0],:a.shape[1]]; ax=np.array(J[2])-J[0]; t=((X-J[0][0])*ax[0]+(Y-J[0][1])*ax[1])/(ax@ax); a[...,:3]*=np.where(t<.93,.91,1)[...,None]; add('FL_armE',Image.fromarray(a.astype('uint8'),'RGBA'),2.5)
+# 적과 사역마
+E=json.load(open('ejoints.json')); FIX={'book_F':dict(up=[770,430],tongue=[430,512]),'book_B':dict(up=[840,330],tongue=[255,325])}
+for k,q in E.items():
+    q['j'].update(FIX.get(k,{})); L={n:np.asarray(Image.open(part(k,n))).copy() for n in q['z']}
+    if k=='book_F':  # 입 안쪽에 생기는 틈을 어두운색으로 메운다
+        full=max(L.values(),key=lambda m:0) if 0 else np.maximum.reduce([m[...,3] for m in L.values()]); hole=nd.binary_closing(np.pad(full>127,60),iterations=45)[60:-60,60:-60]&(full<200); hole[:, :150]=0; m=L['low']; h=nd.binary_dilation(hole,iterations=2)&(m[...,3]<128); m[h]=(36,28,28,255)
+    for n,m in L.items(): add(f'{k}_{n}',Image.fromarray(m,'RGBA'),2.4,20)
+a,f=cut(I+'악마/허기/패링_연계_스프라이트.png'); H,W=f.shape; lab,c=nd.label(nd.binary_dilation(f,iterations=9)); G=[np.zeros_like(f) for _ in range(6)]
+for i in range(1,c+1):
+    m=(lab==i)&f; y,x=np.argwhere(m).mean(0); G[min(2,int(x/W*3))+3*int(y>H/2)]|=m
+for i,m in enumerate(G):
+    x0,y0=(i%3)*W//3-40,(i//3)*H//2-40; w,h=W//3+80,H//2+80; b=np.dstack([a[...,:3],np.where(m,a[...,3],0)]); im=Image.new('RGBA',(w,h)); im.paste(Image.fromarray(b.astype('uint8'),'RGBA').crop((x0,y0,x0+w,y0+h))); add(f'G{i}',im,1.25,22)
+# 날아가는 것
+def shape(n,w,h,L,k=2):
+    i=Image.new('RGBA',(w*4,h*4),(0,0,0,0)); d=ImageDraw.Draw(i)
+    for c,p in L: d.polygon([(x*4,y*4) for x,y in p],fill=c)
+    add(n,i.resize((w,h),Image.LANCZOS),1,400)
+shape('feather',120,44,[((238,232,226,255),[(4,24),(24,8),(60,3),(92,8),(78,14),(104,18),(118,23),(100,29),(84,28),(90,36),(56,41),(24,38)]),((150,158,180,255),[(2,23),(100,22),(100,25),(2,26)])])
+shape('needle',130,20,[((170,166,168,255),[(2,10),(34,5),(112,3),(126,10),(112,17),(34,15)]),((60,50,54,255),[(100,8),(116,8),(116,12),(100,12)])])
+shape('blob',90,90,[((26,20,24,255),[(45,4),(66,10),(84,30),(80,54),(86,72),(62,84),(40,80),(16,84),(8,58),(4,34),(22,12)]),((92,78,84,255),[(28,24),(42,16),(40,28),(30,36)])])
+# 글자
+# 나눔명조 ExtraBold로 미리 찍어 둔 그림
+i=Image.open('글자.png')
+b=io.BytesIO(); i.save(b,'PNG'); o['words']=dict(k=1,st=999,src='data:image/png;base64,'+base64.b64encode(b.getvalue()).decode())
 a,f=cut(I+'소품/묘지_소품_원본.png'); lab,_=nd.label(nd.binary_dilation(f,iterations=5)); sz=np.bincount(lab.ravel()); sz[0]=0; L=[(nd.find_objects((lab==k).astype(int))[0],k) for k in sz.argsort()[-8:]]
 L.sort(key=lambda t:(t[0][0].start>540,t[0][1].start))
 for n,(s,k) in zip(('grave1','grave2','tree','column','candle','grass','thistle','fence'),L): b=a[s].copy(); b[lab[s]!=k]=0; add(n,Image.fromarray(b,'RGBA'),1.4,400)
-h=open('game.html').read().replace('/*GFX*/',open('gfx.js').read()).replace('/*GAME*/',open('game.js').read()).replace('/*IMG*/{}',json.dumps(o)).replace('/*JOINT*/{}',open('joints.json').read()); open('../../전투_손맛_시험.html','w').write(h); print(len(h)//1024,'KB')
+R=lambda p:open(p).read()
+h=R('game.html').replace('/*GFX*/',R('gfx.js')+R('fluid.js')).replace('/*GAME*/',R('game.js')).replace('/*IMG*/{}',json.dumps(o)).replace('/*JOINT*/{}',R('joints.json')).replace('/*EJ*/{}',json.dumps(E)); open('../../전투_손맛_시험.html','w').write(h); print(len(h)//1024,'KB')

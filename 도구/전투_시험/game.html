@@ -1,12 +1,12 @@
-<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>탑뷰 전투 손맛 시험판</title>
+<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>사역마 전투 시험판</title>
 <style>*{box-sizing:border-box}body{margin:0;background:#0d0b0d;color:#e9dcc6;font:15px/1.5 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}#st{max-width:1280px;margin:auto;aspect-ratio:16/9;user-select:none;-webkit-user-select:none}#gl{display:block;width:100%;height:100%}
 #ui{max-width:1280px;margin:auto;padding:12px 16px}button{font:inherit;color:inherit;background:#2b2326;border:1px solid #54434a;border-radius:8px;padding:10px 16px;cursor:pointer}button:focus-visible,input:focus-visible{outline:2px solid #ffc34d}.row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:10px}
 #ct{flex-wrap:nowrap;justify-content:space-between;touch-action:none}#pad{width:124px;height:124px;border-radius:50%;background:#1e191c;border:1px solid #54434a;display:grid;place-items:center;touch-action:none;flex:none}#nub{width:48px;height:48px;border-radius:50%;background:#6d5a4c}#pb,#db{min-width:96px;min-height:76px;font-size:18px;touch-action:none}#pb{background:#8a2a1c}#db{background:#24476b}
-label{display:inline-flex;gap:6px;align-items:center;min-height:32px}input{accent-color:#c9803a;width:18px;height:18px}#log{min-height:24px;color:#ffc34d;margin-bottom:8px}</style>
+label{display:inline-flex;gap:6px;align-items:center;min-height:32px}input{accent-color:#c9803a;width:18px;height:18px}#log{min-height:24px;color:#ffc34d;margin-bottom:8px}button[aria-pressed=true]{background:#6b2418;border-color:#ffc34d}</style>
 <div id=st><canvas id=gl width=1280 height=720></canvas></div>
-<div id=ui><div id=log role=status>이동은 WASD나 방향키, 패링은 J, 회피는 K나 스페이스입니다. 바닥의 붉은 원이 다 차는 순간에 맞춰 누르세요.</div>
+<div id=ui><div id=log role=status>이동은 WASD나 방향키, 패링은 J, 회피는 K나 스페이스입니다. 주인공은 때리지 못합니다. 바닥의 붉은 표시가 다 차는 순간에 막으면 사역마가 적을 뭅니다.</div>
 <div class=row id=ct><div id=pad aria-label="이동"><div id=nub></div></div><div class=row><button id=db>회피</button><button id=pb>패링</button></div></div>
-<div class=row id=tg></div><div class=row><button id=all>효과 모두 끄기</button><button id=au>자동 시연</button></div></div>
+<div class=row id=tg></div><div class=row id=rg></div><div class=row><button id=all>효과 모두 끄기</button><button id=au>자동 시연</button></div></div>
 <script>
 /*GFX*/
 const IMG=/*IMG*/{};
