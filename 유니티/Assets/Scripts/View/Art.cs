@@ -26,6 +26,7 @@ namespace Pact
             if (Images.Count > 0) return; var m = JsonUtility.FromJson<Meta>(Resources.Load<TextAsset>("Art/meta").text);
             foreach (var i in m.img) { i.tex = Resources.Load<Texture2D>("Art/" + i.n); if (i.tex == null) Debug.LogError("그림 없음: " + i.n); Images[i.n] = i; }
             foreach (var q in m.hero) Hero[q.d] = Points(q.j); foreach (var q in m.foe) { Foe[q.d] = Points(q.j); Order[q.d] = q.z; } foreach (var q in m.fw) Fx[q.n] = q;
+            foreach (var t in Resources.LoadAll<Texture2D>("Fx")) { Fx[t.name] = new Frames { n = t.name, f = 36, b = 0 }; Images["fw_" + t.name] = new Img { n = "fw_" + t.name, k = 1, w = t.width, h = t.height, tex = t }; } // 아스트라가 새로 모델링한 이펙트
             Eyes = new Vector2[m.eye.Length / 2]; for (int i = 0; i < Eyes.Length; i++) Eyes[i] = new Vector2(m.eye[i * 2], m.eye[i * 2 + 1]);
             Text = JsonUtility.FromJson<Words>(Resources.Load<TextAsset>("Hub/text").text);
             Body = Resources.Load<Font>("Fonts/NanumMyeongjo"); Title = Resources.Load<Font>("Fonts/NanumMyeongjoBold");

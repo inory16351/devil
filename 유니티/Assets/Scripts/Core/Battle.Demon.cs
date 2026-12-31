@@ -29,9 +29,9 @@ namespace Pact
 
         void Hurt(Foe f, double d, string by = "auto")
         {
-            if (!Here(f)) return; if (by == "parry") d *= parryMul; if (Kind == DemonKind.Grudge) d *= 1 + .08 * Stat().F[0] * f.Nails; f.By = by; Dealt += Math.Min(d, Math.Max(0, f.Hp)); f.Hp -= d; f.HpShow = 90; f.Flash = .9; f.Vq = -.10; if (f.Hp <= .01 && f.State != FoeState.Grab) Kill(f);
+            if (!Here(f)) return; if (by == "parry") d *= parryMul; if (Kind == DemonKind.Grudge) d *= 1 + .08 * Stat().F[0] * f.Nails; f.By = by; Dealt += Math.Min(d, Math.Max(0, f.Hp)); f.Hp -= d; f.HpShow = 90; f.Flash = .9; f.Vq = -.10; bool end = f.Hp <= .01 && f.State != FoeState.Grab; if (end) Kill(f); OnHit?.Invoke(f, Math.Min(2, d / Math.Max(1, Stat().Dmg) * .6), by, end);
         }
-        void Kill(Foe f) { if (f.State == FoeState.Dead) return; Result.Kills++; if (f.Aura != null) f.Aura.Hold = 0; KillNodes(f); f.State = FoeState.Dead; f.T = 0; f.Vq = -.12; OnSound?.Invoke("kill", 1); }
+        void Kill(Foe f) { if (f.State == FoeState.Dead) return; Result.Kills++; if (f.Aura != null) f.Aura.Hold = 0; KillNodes(f); f.State = FoeState.Dead; f.T = 0; f.Vq = -.12; OnSound?.Invoke("kill", 1); if (f.By == "parry") Surge(f.X, f.Z, P.X, P.Z, 16); }
         void Burst(double x, double z, double r, double d, string n, string by = "proc", double size = 0, double y = 50, double life = 30)
         {
             Fx(n, x, n == "ring" ? 1 : n == "spikes" ? 3 : y, z - 6, size > 0 ? size : r * .36, life: life, ground: n == "ring"); OnSound?.Invoke("chomp", 1); OnShake?.Invoke(.2, 0, -1); foreach (var q in InRange(x, z, r)) Hurt(q, d, by);
@@ -181,18 +181,24 @@ namespace Pact
         }
 
         // ---------- 패링 연계 ----------
-        void Call(Foe f, int pw) { if (giant != null && giant.T < 14) { giant.Power = Math.Max(giant.Power, pw); return; } Reaching = false; giant = new Giant { F = f, Power = pw, X = f.X, Z = f.Z + 6, M = f.X < P.X ? -1 : 1 }; OnSound?.Invoke("call", 1); }
+        void Call(Foe f, int pw) { if (giant != null && giant.T < 14) { giant.Power = Math.Max(giant.Power, pw); return; } Reaching = false; giant = new Giant { F = f, Power = pw, X = f.X, Z = f.Z + 6, M = f.X < P.X ? -1 : 1 }; OnSound?.Invoke("call", 1); if (pw < 4) Surge(P.X, P.Z, f.X, f.Z, 10); }
+        // 그림자 물살이 땅을 타고 한 자리에서 다른 자리로 달려간다. 패링한 힘이 악마의 공격으로, 쓰러진 적의 그림자가 주인공에게로 이어진다
+        void Surge(double x0, double z0, double x1, double z1, double delay)
+        {
+            double dx = x1 - x0, dz = z1 - z0, n = M.Hypot(dx, dz); if (n < 70) return; int was = pri; pri = 2; Fx("flow", (x0 + x1) / 2, 16, (z0 + z1) / 2 - 2, Math.Min(56, n / 7.1), life: 20, dx: dx / n, dz: dz / n, delay: delay); pri = was;
+        }
         void Signature(int p, double x, double z, int m, double s)
         {
-            int back = p == 1 ? -m : m;
+            int back = p == 1 ? -m : m; pri = 2;
             switch (Kind)
             {
-                case DemonKind.Hunger: Fx("bite", x, 66, z - 10, new[] { 44, 50, 66 }[p] * s, life: new[] { 30, 28, 38 }[p], flip: back); break;
-                case DemonKind.Greed: if (p < 2) Fx("claw", x, 70, z - 10, new[] { 42, 46 }[p] * s, life: 32, flip: back); else Fx("coins", x, 60, z - 10, 62 * s, life: 46); break;
+                case DemonKind.Hunger: Fx("bite", x, 86, z - 10, new[] { 44, 50, 66 }[p] * s, life: new[] { 30, 28, 38 }[p], flip: back); break;
+                case DemonKind.Greed: if (p < 2) Fx("claw", x, 88, z - 10, new[] { 42, 46 }[p] * s, life: 32, flip: back); else Fx("coins", x, 82, z - 10, 62 * s, life: 46); break;
                 case DemonKind.Sloth: if (p < 2) Fx("heavy", x, 64, z - 10, new[] { 44, 48 }[p] * s, life: 46, flip: back); break;
-                case DemonKind.Grudge: if (p == 1) for (int i = 0; i < 3; i++) Fx("nail", x + (i - 1) * 46 * s, 20, z - 10 - i, 30 * s, life: 36, delay: i * 3, flip: i % 2 == 1 ? 1 : -1); else Fx(p > 0 ? "spikes" : "stab", x, p > 0 ? 3 : 66, z - 10, new[] { 44, 0, 46 }[p] * s, life: new[] { 36, 0, 34 }[p], flip: m); break;
-                default: Fx("noose", x, 66, z - 10, new[] { 42, 46, 60 }[p] * s, life: new[] { 36, 34, 40 }[p], flip: back); break;
+                case DemonKind.Grudge: if (p == 1) for (int i = 0; i < 3; i++) Fx("nail", x + (i - 1) * 46 * s, 20, z - 10 - i, 30 * s, life: 36, delay: i * 3, flip: i % 2 == 1 ? 1 : -1); else Fx(p > 0 ? "spikes" : "stab", x, p > 0 ? 3 : 86, z - 10, new[] { 44, 0, 46 }[p] * s, life: new[] { 36, 0, 34 }[p], flip: m); break;
+                default: Fx("noose", x, 86, z - 10, new[] { 42, 46, 60 }[p] * s, life: new[] { 36, 34, 40 }[p], flip: back); break;
             }
+            pri = 1;
         }
         void Finisher(Foe f, DemonStat S, double x, double z)
         {
@@ -229,14 +235,14 @@ namespace Pact
             if (At(F))
             {
                 Signature(2, x, z, m, K); if (v > 1) Fx("ring", x, 1, z, 52 * K, ground: true); Stop(7); OnShake?.Invoke(.6, m, 0); OnSound?.Invoke("snap", 1);
-                if (al) { Finisher(f, S, x, z); if (f.State == FoeState.Grab) { f.X = x + m * 30; f.Z = z; f.Y = 60; if (f.Hp <= .01) Kill(f); f.Vx = m * 13; f.Vz = rnd.Range(-3, 3); f.Vy = 9; f.Vr = m * .30; if (f.State != FoeState.Dead) { Stagger(f, 66); f.Flash = .8; } } }
+                if (al) { Finisher(f, S, x, z); OnHit?.Invoke(f, 2, "last", false); if (f.State == FoeState.Grab) { f.X = x + m * 30; f.Z = z; f.Y = 60; if (f.Hp <= .01) Kill(f); f.Vx = m * 13; f.Vz = rnd.Range(-3, 3); f.Vy = 9; f.Vr = m * .30; if (f.State != FoeState.Dead) { Stagger(f, 66); f.Flash = .8; } } }
             }
             if (t > F + 18) giant = null;
         }
         void Chomp(DemonStat S)
         {
             var f = giant.F; int b = giant.Power; if (!Foes.Contains(f) || f.State == FoeState.Dead) return; double w = S.Parry[b] * parryMul; Dealt += Math.Min(w, Math.Max(0, f.Hp)); f.Hp -= w; f.By = "parry"; f.State = FoeState.Grab; f.T = 0; f.Y = 0; f.HpShow = 120; f.Flash = 1;
-            Stop(b > 1 ? 13 : 8); OnLight?.Invoke(Tone.Demon, b > 1 ? .8 : .6); OnShake?.Invoke(b > 1 ? 1 : .6, giant.M, -.6); OnZoom?.Invoke(b > 1 ? .17 : .09, f.X, f.Z); OnSound?.Invoke("snap", 1);
+            Stop(b > 1 ? 13 : 8); OnLight?.Invoke(Tone.Demon, b > 1 ? .8 : .6); OnShake?.Invoke(b > 1 ? 1 : .6, giant.M, -.6); OnZoom?.Invoke(b > 1 ? .17 : .09, f.X, f.Z); OnSound?.Invoke("snap", 1); OnHit?.Invoke(f, 2, "parry", false);
         }
         // 현신: 방이 어두워지고 악마가 온몸을 드러내 모든 적을 한꺼번에 친다
         void TickShow(double d)

@@ -32,6 +32,7 @@ namespace Pact
     /// <summary>화면이 그릴 이펙트 하나. 시트 이름과 자리만 정하고 그리는 일은 View가 맡는다.</summary>
     public sealed class FxEvent
     {
+        public int Pri = 1;
         public string Name; public double X, Y, Z, Size, Life = 34, Delay, Hold, Dx, Dz, Ox, Oy, Oz; public int Flip = 1; public bool Ground, Aimed; public Tone Tone; public Foe Follow;
     }
     /// <summary>악마의 형상. 자세 1 솟음, 2 돌진, 3 지나감, 4 덮침, 5 온몸.</summary>
@@ -182,7 +183,7 @@ namespace Pact
             double x = P.X + dx * 66, z = P.Z + dz * 60; Face(f.X - P.X, f.Z - P.Z); Set(HeroState.Command); P.Result = perfect ? 2 : 1; P.Vx = -dx * (perfect ? 13 : 11); P.Vz = -dz * (perfect ? 10 : 9);
             Stop(perfect ? 12 : 7); OnLight?.Invoke(perfect ? Tone.Parry : Tone.Demon, perfect ? .45 : .35); OnShake?.Invoke(perfect ? .8 : .45, -dx, -dz); OnZoom?.Invoke(perfect ? .16 : .07, x, z); if (perfect) { Slow = 16; SlowTo = .3; }
             var S = Stat();
-            Fx("clash", x + dx * 10, 74, z + dz * 8 - 4, perfect ? new[] { 36, 39, 42 }[S.Tier] : 25, life: perfect ? 28 : 22, tone: perfect ? Tone.Parry : Tone.Demon, dx: dx, dz: dz);
+            Fx("clash", x + dx * 34, 74, z + dz * 28 - 4, perfect ? new[] { 36, 39, 42 }[S.Tier] : 25, life: perfect ? 28 : 22, tone: perfect ? Tone.Parry : Tone.Demon, dx: dx, dz: dz);
             Gauge = Math.Min(1, Gauge + (perfect ? .5 : .25)); if (perfect) { full++; if (Hero.Relight && ++P.Relit % 5 == 0) Heal(1); }
             P.Chain = Hero.Chain && Frame - P.LastParry < 130 ? Math.Min(3, P.Chain + 1) : 0; P.LastParry = Frame; parryMul = Hero.Deep * (1 + .2 * P.Chain) * (perfect ? 1 : Hero.Back);
             if (Hero.Wide) foreach (var o in Foes) if (o != f && o.Alive && o.State != FoeState.Grab && M.Hypot(o.X - P.X, o.Z - P.Z) < 230) { double a = o.X - P.X, b = o.Z - P.Z, m = M.Hypot(a, b); if (m == 0) m = 1; Stagger(o, 50); o.Vx = a / m * 11; o.Vz = b / m * 9; Marks.RemoveAll(q => q.F == o); }
@@ -237,10 +238,13 @@ namespace Pact
         }
 
         // ---------- 알림 ----------
+        /// <summary>이펙트의 우선순위. 1 저절로 나가는 공격, 2 패링 연계, 4 패링과 회피</summary>
+        int pri = 1; /// 적이 맞을 때마다 불린다: 적, 세기(0~2), 어떤 공격인지, 쓰러졌는지
+        public event Action<Foe, double, string, bool> OnHit;
         FxEvent Fx(string name, double x, double y, double z, double size, double life = 34, bool ground = false, Tone tone = Tone.Demon, int flip = 1, double dx = 0, double dz = 0, double delay = 0, double hold = 0, Foe follow = null, double ox = 0, double oy = 0, double oz = 0)
         {
             var e = new FxEvent { Name = name, X = x, Y = y, Z = z, Size = size, Life = life, Ground = ground, Tone = tone, Flip = flip, Dx = dx, Dz = dz, Aimed = dx != 0 || dz != 0, Delay = delay, Hold = hold, Follow = follow, Ox = ox, Oy = oy, Oz = oz };
-            OnFx?.Invoke(e); return e;
+            e.Pri = tone == Tone.Parry || tone == Tone.Dodge || name == "clash" ? 4 : pri; OnFx?.Invoke(e); return e;
         }
         FormEvent Form(List<ActKey> keys, double y, double z, double scale, double life, double fadeIn = 6, double fadeOut = -1, bool rise = false)
         {

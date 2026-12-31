@@ -9,7 +9,10 @@ namespace Pact
     public sealed class FoeRig
     {
         static readonly string[] Names = { "sheep", "owl", "judge", "crow", "tailor", "spider", "ink", "book" }; float ear, ve, px, pv, op; bool seen; readonly Dictionary<string, float> h = new Dictionary<string, float>(); float ln, ox, oy; public string Key;
-        public void Step(Foe f, float dt) { float x = (float)f.X, v = seen ? x - px : 0; px = x; ve += (v - pv) * .02f; pv = v; seen = true; ve += (-ear * .09f - ve * .13f) * dt; ear = Mathf.Clamp(ear + ve * dt, -.5f, .5f); }
+        public int LastHit = -99; float hit, hd = 1, ht; public void Hit(float dir, float power) { hit = Mathf.Max(hit, power); hd = dir < 0 ? -1 : 1; ht = 0; }
+        /// <summary>맞은 쪽으로 몸이 젖혀지고 눌렸다가 튕겨 돌아온다. 발은 땅에 붙어 있다.</summary>
+        public Vector2 Recoil(float u, float v) { if (hit < .01f) return new Vector2(u, v); float k = hit * Mathf.Exp(-ht * .13f) * Mathf.Cos(ht * .34f); return new Vector2(u * (1 + .16f * k) + hd * v * .34f * k + hd * 7 * k, v * (1 - .15f * k)); }
+        public void Step(Foe f, float dt) { ht += dt; if (ht > 40) hit = 0; float x = (float)f.X, v = seen ? x - px : 0; px = x; ve += (v - pv) * .02f; pv = v; seen = true; ve += (-ear * .09f - ve * .13f) * dt; ear = Mathf.Clamp(ear + ve * dt, -.5f, .5f); }
         static float Sin(float x) => Mathf.Sin(x); static float Cl(float x) => Mathf.Clamp01(x);
         public void Pose(Foe f, int frame, Battle B)
         {
