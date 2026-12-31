@@ -1,0 +1,238 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Pact
+{
+    public enum HeroState { Idle, Parry, Command, Dodge, Hurt }
+    public enum FoeState { Spawn, Idle, Wind, Act, Recover, Stagger, Grab, Dead }
+    public enum FoeKind { Sheep, Owl, Judge, Crow, Tailor, Spider, Ink, Book }
+    public enum MarkKind { Slam, Bolt, Ink, Bite }
+    public enum Tone { Demon, Parry, Dodge, Danger, Elite }
+
+    public sealed class HeroBody
+    {
+        public double X, Z = -40, Vx, Vz, Mx, Mz, T, Buffer, Cooldown, Window, Walk, Lean; public int Hp, Max, Used, Chain, Relit, Result; public string Dir = "FR";
+        public HeroState State; public char Queued; public double Fx = 1, Fz, Dx, Dz, X0, Z0, Flash, LastParry = -999, Turn; public Foe WindowFoe;
+        public bool Mirror => Dir[1] == 'L';
+    }
+
+    public sealed class Foe
+    {
+        public int Id; public FoeKind Kind; public FoeState State; public double X, Y, Z, Vx, Vy, Vz, T, Hp, MaxHp, Len, Rot, Vr, Hop, Phase, Mv, Mx, Mz, Slow, Flash, HpShow, Sink, Squash, Vq, Turn = 1;
+        public bool Elite, Locked, Done, HitMe, Back, Landed; public int M = 1, Shot; public double Ax, Az, Sx, Sz, Hx, Hz, Len0; public bool HasLine;
+        public int Nails; public List<FxEvent> NailFx = new List<FxEvent>(); public FxEvent Aura; public double Bleed, BleedDmg, Bitten; public bool Wax; public string By = "auto";
+        public object Plan; public bool Planned;
+        public bool Alive => State != FoeState.Dead && State != FoeState.Spawn;
+    }
+
+    public sealed class Mark { public Foe F; public double X, Z, R, L, T; public MarkKind Kind; public double Seed; public bool Done; public object Plan; public bool Planned; }
+    public sealed class Shot { public Foe F; public string Kind; public double X, Y, Z, Vx, Vz, T, L = 130, R = 30, Seed; public bool Sway, Lob, Done, Passed; public object Plan; public bool Planned; }
+
+    /// <summary>화면이 그릴 이펙트 하나. 시트 이름과 자리만 정하고 그리는 일은 View가 맡는다.</summary>
+    public sealed class FxEvent
+    {
+        public string Name; public double X, Y, Z, Size, Life = 34, Delay, Hold, Dx, Dz, Ox, Oy, Oz; public int Flip = 1; public bool Ground, Aimed; public Tone Tone; public Foe Follow;
+    }
+    /// <summary>악마의 형상. 자세 1 솟음, 2 돌진, 3 지나감, 4 덮침, 5 온몸.</summary>
+    public sealed class FormEvent { public int Pose, M; public double X, Y, Z, Scale, From, To, Life, In, Out; public bool Rise; }
+
+    public sealed class EnemyDef { public double Scale, Hp, Wind, Recover, Far, Speed, Shadow, Fly, Duration, Line, LockAt; }
+
+    public sealed class RunResult { public int Soul, Kills, Hits, Memory, Altar, Progress, Potions; public bool Last, Finished, Won; }
+
+    /// <summary>전투 규칙. 1초에 60번 Tick을 부른다. 화면과 소리는 이벤트로만 알린다.</summary>
+    public sealed partial class Battle
+    {
+        public readonly HeroBody P = new HeroBody(); public List<Foe> Foes = new List<Foe>(); public List<Mark> Marks = new List<Mark>(); public List<Shot> Shots = new List<Shot>();
+        public readonly HeroStat Hero; public readonly DepthStat Depth; public readonly DemonKind Kind; public readonly int[] Ranks; public readonly int Branch, Region, PotionMax;
+        public Room Room; public List<List<RoomNode>> Map; public int Layer, Lane; public double RunSeed; public RoomNode Node => Map[Layer][Lane]; public RunResult Result = new RunResult();
+        public double InputX, InputZ; public int Frame, Freeze; public double Slow, SlowTo = 1, TimeScale = 1; public double Open, Passing; public bool HubUsed;
+
+        // 화면에 알리는 이벤트
+        public event Action<FxEvent> OnFx; public event Action<FormEvent> OnForm; public event Action<string, double> OnSound; public event Action<double, double, double> OnShake; public event Action<double, double, double> OnZoom;
+        public event Action<Tone, double> OnLight; public event Action OnRoom; public event Action<string> OnHero;
+
+        public static readonly EnemyDef[] Enemies =
+        {
+            new EnemyDef { Scale = .185, Hp = 6, Wind = 44, Recover = 46, Far = 300, Speed = 2.4, Shadow = 62, Duration = 26, Line = 46 },
+            new EnemyDef { Scale = .19, Hp = 5, Wind = 38, Recover = 60, Far = 330, Speed = 2.2, Shadow = 52, Fly = 26, Duration = 30 },
+            new EnemyDef { Scale = .235, Hp = 8, Wind = 50, Recover = 64, Far = 210, Speed = 1.8, Shadow = 60, Duration = 9, LockAt = 14 },
+            new EnemyDef { Scale = .225, Hp = 6, Wind = 32, Recover = 56, Far = 350, Speed = 2.2, Shadow = 52, Duration = 62 },
+            new EnemyDef { Scale = .24, Hp = 6, Wind = 40, Recover = 52, Far = 280, Speed = 2.6, Shadow = 46, Duration = 12, Line = 40 },
+            new EnemyDef { Scale = .19, Hp = 5, Wind = 28, Recover = 54, Far = 340, Speed = 3, Shadow = 62, Duration = 42 },
+            new EnemyDef { Scale = .205, Hp = 6, Wind = 36, Recover = 56, Far = 320, Speed = 2, Shadow = 52, Duration = 26 },
+            new EnemyDef { Scale = .21, Hp = 7, Wind = 28, Recover = 50, Far = 230, Speed = 3, Shadow = 58, Duration = 40, LockAt = 8 },
+        };
+
+        readonly Rng rnd; double token = 60, spawnT, pairT; int need = 1000000, born, max = 3, spawned, elites, nextId, roomHits, nextLane; bool over;
+        sealed class Pending { public Foe F; public double X, Z, T, Px, Pz; public bool HasP, Shot; } Pending pend;
+
+        public Battle(DemonKind kind, int[] ranks, int branch, HeroGrowth hero, int region, int stage, double seed, int potions = 0)
+        {
+            Kind = kind; Ranks = ranks; Branch = branch; Hero = Rules.Hero(hero); Region = region; PotionMax = potions; Depth = Rules.Depth(Rules.DepthOf(region, stage));
+            rnd = new Rng(seed + 11); RunSeed = seed; Map = RunMap.Make(seed); P.Hp = P.Max = Hero.Hp;
+        }
+        public void Begin() => Enter();
+
+        // ---------- 방의 진행 ----------
+        void Enter()
+        {
+            var n = Node; Foes.Clear(); Marks.Clear(); Shots.Clear(); pend = null; ResetDemon(); token = 70; born = spawned = 0; Open = 0; HubUsed = false; roomHits = 0; spawnT = 50; pairT = 0;
+            Room = new Room(RunSeed + Layer * .913 + Lane * .371, Math.Max(1, n.To.Count), n.Kind);
+            need = n.Kind == RoomKind.Fight ? 3 + Layer / 3 + (n.Hard ? 2 : 0) + Depth.More : n.Kind == RoomKind.Boss ? 9 + Depth.More : 0;
+            max = (n.Kind == RoomKind.Boss ? 4 : n.Hard ? 3 : Layer < 4 ? 2 : 3) + (Depth.D > 5 ? 1 : 0); elites = n.Kind == RoomKind.Fight || n.Kind == RoomKind.Boss ? Depth.Elite + (n.Kind == RoomKind.Boss ? 1 : 0) : 0;
+            P.X = Room.Entry[0]; P.Z = Room.Entry[1] + 70; P.Mx = P.Mz = P.Vx = P.Vz = 0; Set(HeroState.Idle); OnRoom?.Invoke();
+        }
+        public bool Cleared => born >= need && Foes.Count == 0;
+        public const double HubX = 0, HubZ = 40, HubR = 105;
+        void Flow()
+        {
+            if (Node.Kind == RoomKind.Rest || Node.Kind == RoomKind.Memory || Node.Kind == RoomKind.Altar)
+            {
+                double a = P.X - HubX, b = (P.Z - HubZ) * 1.5, m = M.Hypot(a, b); if (m == 0) m = 1;
+                if (!HubUsed && m < HubR + 45)
+                {
+                    HubUsed = true; if (Node.Kind == RoomKind.Rest) Heal(2); else { if (Node.Kind == RoomKind.Memory) Result.Memory = 1; else Result.Altar = 1; OnLight?.Invoke(Tone.Demon, .9); OnSound?.Invoke("tell", 1); }
+                }
+                if (m < HubR) { P.X = HubX + a / m * HubR; P.Z = HubZ + b / m * HubR / 1.5; }
+            }
+            if (Cleared) Open++;
+            if (Open == 1)
+            {
+                if (need > 0) { Result.Soul += (int)Math.Floor(Depth.Soul * (Node.Kind == RoomKind.Boss ? .45 : Node.Hard ? .08 : .05) + .5); if (Hero.Breath && roomHits == 0) Heal(1); }
+                if (Layer > 0) OnSound?.Invoke("open", 1);
+            }
+            if (Open > 20 && giant == null) for (int i = 0; i < Room.Exits.Count; i++) if (M.Hypot(P.X - Room.Exits[i][0], (P.Z - Room.Exits[i][1]) * 1.1) < 92) { nextLane = i; Passing = 1; return; }
+        }
+        void Pass()
+        {
+            Passing++;
+            if (Passing == 26) { if (Layer == Map.Count - 1) { Finish(true); return; } Lane = Node.To[Math.Min(nextLane, Node.To.Count - 1)]; Layer++; Enter(); }
+            if (Passing > 60) Passing = 0;
+        }
+        void Finish(bool won) { if (over) return; over = true; if (!won) Result.Soul /= 2; Result.Won = won; Result.Finished = true; }
+        void Heal(int n) { if (P.Hp >= P.Max) return; P.Hp = Math.Min(P.Max, P.Hp + n); OnLight?.Invoke(Tone.Danger, .8); OnSound?.Invoke("heal", 1); }
+        void Fallen()
+        {
+            if (Result.Potions < PotionMax) { Result.Potions++; P.Hp = 0; Heal(2); return; }
+            if (Hero.Last && !Result.Last) { Result.Last = true; P.Hp = 2; OnLight?.Invoke(Tone.Danger, 1.2); return; }
+            P.Hp = 0; Finish(false);
+        }
+
+        // ---------- 주인공 ----------
+        void Set(HeroState s) { P.State = s; P.T = 0; }
+        void Face(double dx, double dz)
+        {
+            double n = M.Hypot(dx, dz); if (n == 0) n = 1; P.Fx = dx / n; P.Fz = dz / n; bool r = Math.Abs(dx) > n * .18 ? dx > 0 : !P.Mirror, b = dz > n * .28; string d = (b ? "B" : "F") + (r ? "R" : "L"); if (d != P.Dir) { P.Dir = d; P.Turn = 4; }
+        }
+        Foe Near(bool busyFirst = false)
+        {
+            Foe b = null; double m = 1e9;
+            foreach (var f in Foes) { if (f.State == FoeState.Dead || f.State == FoeState.Spawn || f.State == FoeState.Grab) continue; double d = M.Hypot(f.X - P.X, f.Z - P.Z) - (busyFirst && (f.State == FoeState.Wind || f.State == FoeState.Act) ? 1000 : 0); if (d < m) { m = d; b = f; } }
+            return b;
+        }
+        public void PressParry() => Act('p'); public void PressDodge() => Act('d');
+        void Act(char k)
+        {
+            if (over || Passing > 0) return; bool again = k == 'd' && P.Used > 0 && P.Used < Hero.Dash;
+            if (k == 'd' && P.Used >= Hero.Dash || P.State != HeroState.Idle && !(again && P.State == HeroState.Dodge && P.T > 13) && !(P.State == HeroState.Dodge && k == 'p' && P.Window > 0 && P.T > 4) && !(P.State == HeroState.Command && P.T > 9)) { P.Queued = k; P.Buffer = 9; return; }
+            P.Queued = '\0'; P.T = 0; P.Result = 0;
+            if (k == 'p')
+            {
+                if (P.Window > 0 && P.WindowFoe != null && P.WindowFoe.Hp > 0)
+                { var w = P.WindowFoe; P.Window = 0; Slow = 0; P.State = HeroState.Command; P.Result = 4; P.T = 7; Face(w.X - P.X, w.Z - P.Z); Stagger(w, 100); Marks.RemoveAll(m => m.F == w); Call(w, 3); OnSound?.Invoke("perfect", 1); OnLight?.Invoke(Tone.Parry, 1.5); OnHero?.Invoke("counter"); return; }
+                P.State = HeroState.Parry; P.Window = 0; var f = Near(true); if (f != null && M.Hypot(f.X - P.X, f.Z - P.Z) < 460) Face(f.X - P.X, f.Z - P.Z); OnSound?.Invoke("swing", 1);
+            }
+            else
+            {
+                P.State = HeroState.Dodge; P.Used++; if (P.Cooldown <= 0) P.Cooldown = Hero.Cd;
+                if (Hero.Shade) { Fx("ring", P.X, 1, P.Z, 40, life: 30, ground: true, tone: Tone.Dodge); foreach (var f in InRange(P.X, P.Z, 150)) { f.Slow = Math.Max(f.Slow, 90); Hurt(f, .5 * Stat().Dmg, "proc"); } }
+                double x = InputX, z = InputZ, n = M.Hypot(x, z); if (n < .2) { x = -P.Fx; z = -P.Fz; n = 1; } else Face(x, z);
+                P.Dx = x / n; P.Dz = z / n; P.X0 = P.X; P.Z0 = P.Z; Fx("dash", P.X + P.Dx * 90, 56, P.Z + P.Dz * 76, 34, life: 26, tone: Tone.Dodge, dx: P.Dx, dz: P.Dz); OnSound?.Invoke("dodge", 1); OnHero?.Invoke("dodge");
+            }
+            if (pend != null) { var p = pend; if (Strike(p.F, p.X, p.Z, 1e9, p) == 1) pend = null; }
+        }
+        // 0 맞았다, 1 막거나 피했다, 2 닿지 않았다
+        int Strike(Foe f, double x, double z, double r, Pending o)
+        {
+            double d = P.State == HeroState.Dodge ? Math.Min(M.Hypot(P.X0 - x, P.Z0 - z), M.Hypot(P.X - x, P.Z - z)) : M.Hypot(P.X - x, P.Z - z); if (d > r) return 2;
+            if (P.State == HeroState.Parry && P.T <= Hero.Guard) { Contact(f, o != null && o.HasP ? o.Px : x, o != null && o.HasP ? o.Pz : z, P.T <= Hero.Perfect, o != null && o.Shot); return 1; }
+            if (P.State == HeroState.Command && P.T < 14 || P.State == HeroState.Hurt) return 1;
+            if (P.State == HeroState.Dodge && P.T <= Hero.Safe) { if (P.T <= 9 && P.Result != 3) Just(f); return 1; }
+            return 0;
+        }
+        public int Perfects, Goods, Justs;
+        void Contact(Foe f, double x0, double z0, bool perfect, bool shot)
+        {
+            if (perfect) Perfects++; else Goods++;
+            double dx = x0 - P.X, dz = z0 - P.Z, n = M.Hypot(dx, dz); if (n < 8) { dx = f.X - P.X; dz = f.Z - P.Z; n = M.Hypot(dx, dz); if (n == 0) n = 1; } dx /= n; dz /= n;
+            double x = P.X + dx * 66, z = P.Z + dz * 60; Face(f.X - P.X, f.Z - P.Z); Set(HeroState.Command); P.Result = perfect ? 2 : 1; P.Vx = -dx * (perfect ? 13 : 11); P.Vz = -dz * (perfect ? 10 : 9);
+            Stop(perfect ? 12 : 7); OnLight?.Invoke(perfect ? Tone.Parry : Tone.Demon, perfect ? .45 : .35); OnShake?.Invoke(perfect ? .8 : .45, -dx, -dz); OnZoom?.Invoke(perfect ? .16 : .07, x, z); if (perfect) { Slow = 16; SlowTo = .3; }
+            var S = Stat(); if (S.Tier > 1 && perfect) Form(4, P.X - (dx < 0 ? -1 : 1) * 96, 0, P.Z + 40, dx < 0 ? -1 : 1, 1.02, -30, 34, 46, .15, .38);
+            Fx("clash", x + dx * 10, 74, z + dz * 8 - 4, perfect ? new[] { 50, 54, 58 }[S.Tier] : 34, life: perfect ? 34 : 24, tone: perfect ? Tone.Parry : Tone.Demon, dx: dx, dz: dz);
+            Gauge = Math.Min(1, Gauge + (perfect ? .5 : .25)); if (perfect) { full++; if (Hero.Relight && ++P.Relit % 5 == 0) Heal(1); }
+            P.Chain = Hero.Chain && Frame - P.LastParry < 130 ? Math.Min(3, P.Chain + 1) : 0; P.LastParry = Frame; parryMul = Hero.Deep * (1 + .2 * P.Chain) * (perfect ? 1 : Hero.Back);
+            if (Hero.Wide) foreach (var o in Foes) if (o != f && o.Alive && o.State != FoeState.Grab && M.Hypot(o.X - P.X, o.Z - P.Z) < 230) { double a = o.X - P.X, b = o.Z - P.Z, m = M.Hypot(a, b); if (m == 0) m = 1; Stagger(o, 50); o.Vx = a / m * 11; o.Vz = b / m * 9; Marks.RemoveAll(q => q.F == o); }
+            ParryNodes(f, perfect);
+            if (!shot && f.State != FoeState.Dead) { Stagger(f, 90); f.X = P.X + dx * Math.Max(n, 96); f.Z = P.Z + dz * Math.Max(n, 80); f.Vx = dx * (perfect ? 10 : 7); f.Vz = dz * (perfect ? 8 : 6); f.Vq = -.14; f.Flash = 1; f.Y = Math.Max(f.Y, 4); f.Vy = perfect ? 6.5 : 4.5; f.Vr = (dx > 0 ? 1 : -1) * (perfect ? .10 : .06); }
+            else { if (f.State != FoeState.Dead) Stagger(f, 80); f.Flash = .6; }
+            Marks.RemoveAll(m => m.F == f); int power = perfect ? 2 : 1; if (perfect && S.Show && full >= S.Calls) { full = 0; power = 4; } Call(f, power); OnSound?.Invoke(perfect ? "perfect" : "good", 1); OnHero?.Invoke(perfect ? "perfect" : "good");
+        }
+        void Just(Foe f)
+        {
+            Justs++; P.Result = 3; Slow = 40; SlowTo = .18; OnZoom?.Invoke(.11, P.X, P.Z); P.Window = 80; P.WindowFoe = f; OnSound?.Invoke("just", 1); Stop(4); Gauge = Hero.Opening ? 1 : Math.Min(1, Gauge + .35);
+            if (Hero.Still) foreach (var o in Foes) o.Slow = Math.Max(o.Slow, 120); JustNodes(f); Fx("dash", P.X0 + P.Dx * 70, 58, P.Z0 + P.Dz * 60, 46, life: 46, tone: Tone.Dodge, dx: P.Dx, dz: P.Dz); Fx("ring", P.X0, 1, P.Z0, 52, life: 46, ground: true, tone: Tone.Dodge); OnLight?.Invoke(Tone.Dodge, .8); OnHero?.Invoke("just");
+        }
+        void HurtHero(Foe f, double x, double z)
+        {
+            HurtNodes(f); Set(HeroState.Hurt); P.Hp -= Depth.Hurt; Result.Hits++; roomHits++; if (f != null) f.HitMe = true; double dx = P.X - x, dz = P.Z - z; if (dx == 0) dx = rnd.Range(-1, 1); if (dz == 0) dz = -.5; double n = M.Hypot(dx, dz); Face(-dx, -dz); double v = Hero.Firm ? 5 : 11; P.Vx = dx / n * v; P.Vz = dz / n * v;
+            Stop(9); OnShake?.Invoke(.75, dx / n, dz / n); P.Flash = 1; OnSound?.Invoke("hurt", 1); OnHero?.Invoke("hurt"); if (P.Hp <= 0) Fallen();
+        }
+        void Stop(int n) => Freeze = Math.Max(Freeze, n);
+
+        // ---------- 한 프레임 ----------
+        public void Tick()
+        {
+            if (over) return; if (Passing > 0) { Pass(); if (Passing < 27) return; }
+            Frame++; if (Freeze > 0) { Freeze--; return; }
+            if (Slow > 0) { Slow--; TimeScale = Slow > 7 ? SlowTo : M.Mix(1, SlowTo, Slow / 7); } else TimeScale = 1; double dt = TimeScale; P.Flash *= .75; if (P.Window > 0) P.Window--;
+            if (P.Cooldown > 0 && (P.Cooldown -= dt) <= 0) { P.Used = Math.Max(0, P.Used - 1); if (P.Used > 0) P.Cooldown += Hero.Cd; }
+            if (P.Buffer > 0 && --P.Buffer == 0) P.Queued = '\0'; if (P.Queued != '\0') Act(P.Queued);
+            double iN = M.Hypot(InputX, InputZ); if (iN > 1) { InputX /= iN; InputZ /= iN; iN = 1; }
+            if (born < need && Foes.Count < max && (spawnT -= dt) <= 0) { Spawn(); born++; spawnT = 46; }
+            TickFoes(dt); TickMarks(dt); TickShots(dt);
+            if (pend != null && (pend.T -= 1) <= 0) { var p = pend; pend = null; HurtHero(p.F, p.X, p.Z); if (over) return; }
+            TickDemon(dt); if (giant != null) TickGiant(Math.Max(dt, .55)); TickHero(dt, iN);
+            foreach (var f in Foes) if (f.State != FoeState.Grab) Room.Keep(ref f.X, ref f.Z, 30);
+        }
+        void TickHero(double dt, double iN)
+        {
+            P.T += dt; P.Turn = Math.Max(0, P.Turn - dt);
+            switch (P.State)
+            {
+                case HeroState.Idle:
+                    double sp = 5 * Hero.Speed, ak = (iN > .2 ? .17 : .13) * dt, ox = P.Mx; P.Mx = M.Mix(ox, InputX * sp, ak); P.Mz = M.Mix(P.Mz, InputZ * sp * .86, ak); P.Lean = M.Mix(P.Lean, (P.Mx - ox) * .22 * (P.Mirror ? -1 : 1), .2); P.X += P.Mx * dt; P.Z += P.Mz * dt;
+                    double v = M.Hypot(P.Mx, P.Mz) / sp; var th = Near(true); if (iN > .2) Face(InputX, InputZ); else if (th != null && v < .2) Face(th.X - P.X, th.Z - P.Z); if (v > .1) P.Walk += .046 * M.Hypot(P.Mx, P.Mz) * dt; break;
+                case HeroState.Parry: P.Mx = P.Mz = 0; if (P.T >= Hero.Guard + (Hero.Gap - 12)) Set(HeroState.Idle); break;
+                case HeroState.Command: P.Mx = P.Mz = 0; if (P.T >= 50) Set(HeroState.Idle); break;
+                case HeroState.Dodge:
+                    double k0 = M.Out(M.Clamp((P.T - dt - 1) / 11)), k1 = M.Out(M.Clamp((P.T - 1) / 11)); P.X += P.Dx * 300 * Hero.Slide * (k1 - k0); P.Z += P.Dz * 255 * Hero.Slide * (k1 - k0);
+                    if (P.T >= 30 || P.T >= 22 && iN > .2) { Set(HeroState.Idle); P.Mx = InputX * 3; P.Mz = InputZ * 2.6; } break;
+                default: P.Mx = P.Mz = 0; if (P.T >= (Hero.Firm ? 13 : 26)) Set(HeroState.Idle); break;
+            }
+            P.X += P.Vx * dt; P.Z += P.Vz * dt; Room.Keep(ref P.X, ref P.Z, 34); Flow(); double q = Math.Pow(.865, dt); P.Vx *= q; P.Vz *= q;
+        }
+
+        // ---------- 알림 ----------
+        FxEvent Fx(string name, double x, double y, double z, double size, double life = 34, bool ground = false, Tone tone = Tone.Demon, int flip = 1, double dx = 0, double dz = 0, double delay = 0, double hold = 0, Foe follow = null, double ox = 0, double oy = 0, double oz = 0)
+        {
+            var e = new FxEvent { Name = name, X = x, Y = y, Z = z, Size = size, Life = life, Ground = ground, Tone = tone, Flip = flip, Dx = dx, Dz = dz, Aimed = dx != 0 || dz != 0, Delay = delay, Hold = hold, Follow = follow, Ox = ox, Oy = oy, Oz = oz };
+            OnFx?.Invoke(e); return e;
+        }
+        void Form(int pose, double x, double y, double z, int m, double s, double from, double to, double life, double fadeIn, double fadeOut, bool rise = false)
+        {
+            double b = pose < 5 ? .56 : 1; OnForm?.Invoke(new FormEvent { Pose = pose, X = x, Y = y, Z = z, M = m, Scale = s * b, From = from * b, To = to * b, Life = life, In = fadeIn, Out = fadeOut, Rise = rise });
+        }
+    }
+}

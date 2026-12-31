@@ -1,0 +1,112 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Pact
+{
+    public enum DemonKind { Hunger, Greed, Sloth, Grudge, Lonely }
+
+    public sealed class DemonDef
+    {
+        public string Name; public double Interval, Damage, Range, ProcChance, ProcDamage; public int Count = 1; public int[] Every;
+    }
+
+    /// <summary>지금 연 노드와 전투 상황으로 계산한 악마의 세기.</summary>
+    public sealed class DemonStat
+    {
+        public int[] F; public int Tier; public bool Both;
+        public double Dmg, Area, T, Dot, Big, D, R, P, Pd; public int Num, Calls, Gamble, Revenge, Curse; public double Every; public double[] Parry; public bool Show;
+    }
+
+    /// <summary>주인공의 수련 단계와 연 기술 수.</summary>
+    [Serializable] public sealed class HeroGrowth
+    {
+        public int Will, Dodge, Parry;                                          // 기술
+        public int React, Dash, Evade, Life, Spirit, Talk;                      // 수련
+        public int ManaResist => 4 * Spirit + 2 * Will + Dodge + Parry + React + Dash + Evade + Life + Talk;
+    }
+
+    /// <summary>시간은 모두 60분의 1초 단위다.</summary>
+    public sealed class HeroStat
+    {
+        public int Hp, Dash, Guard, Gap, Perfect, Safe, Cd, Will, Talk; public double Glare, Speed, Slide, Back, Deep, Ease;
+        public bool Firm, Breath, Calm, Last, Shade, Opening, Still, Wide, Chain, Relight;
+    }
+
+    public sealed class DepthStat { public int D, More, Elite, Hurt, Soul; public double Hp, Wind; public bool Pair; }
+
+    /// <summary>강화.js를 옮긴 성장 규칙.</summary>
+    public static class Rules
+    {
+        public const int NodeCount = 10, Rank = 3, Stages = 5;
+        public static readonly DemonDef[] Demons =
+        {
+            new DemonDef { Name = "허기", Interval = 2.6, Damage = 1.9, Range = 95, ProcChance = .12, ProcDamage = 3, Every = new[] { 12, 10, 8 } },
+            new DemonDef { Name = "탐욕", Interval = 2.2, Damage = .6, Range = 80, Count = 3, ProcChance = .10, ProcDamage = 1.6, Every = new[] { 12, 10, 8 } },
+            new DemonDef { Name = "게으름", Interval = 4.0, Damage = 1, Range = 120, ProcChance = .15, ProcDamage = 2, Every = new[] { 16, 14, 12 } },
+            new DemonDef { Name = "원한", Interval = 1.9, Damage = 1.2, Range = 80, ProcChance = .25, ProcDamage = 1.2, Every = new[] { 12, 10, 8 } },
+            new DemonDef { Name = "외로움", Interval = 3.2, Damage = .7, Range = 210, ProcChance = .12, ProcDamage = 1.1, Every = new[] { 16, 14, 12 } },
+        };
+        // 노드 칸이 올려 주는 능력: 0 공격력, 1 범위, 2 속도. 핵심 노드는 Core에 번호가 있다
+        static readonly int[] Kind = { 0, 1, -1, 0, 2, 1, -1, 0, 2, -1 };
+        static readonly double[] Value = { .25, .20, 0, .25, .15, .20, 0, .15, .10, 0 };
+        public static readonly int[] Core = { 0, 0, 1, 0, 0, 0, 2, 0, 0, 3 };
+
+        public static int FxLevel(int rank, int slot) => slot > 6 ? rank : rank >= 3 ? 2 : rank > 0 ? 1 : 0;
+
+        public static DemonStat Demon(int i, int[] ranks, int branch, int kills = 0, double lull = 0, int coins = 0, double still = 0)
+        {
+            var def = Demons[i]; var up = new[] { 1.0, 1.0, 1.0 }; int top = 0; var f = new int[NodeCount];
+            for (int k = 0; k < NodeCount; k++)
+            {
+                int r = k < ranks.Length ? ranks[k] : 0; f[k] = FxLevel(r, k); if (r == 0) continue;
+                if (Core[k] > 0) top = Math.Max(top, Core[k]); else up[Kind[k]] += Value[k] * (1 + .6 * (r - 1));
+            }
+            bool both = top > 2 && ranks[2] > 0 && ranks[6] > 0; int core = ranks[2] > 0 ? ranks[6] > 0 ? 2 : 1 : 0;
+            int Is(int d, int b) => i == d ? branch == b ? core : both ? 1 : 0 : 0;
+            double dmg = up[0], area = up[1], T = def.Interval / up[2], dot = 1, big = 1; int num = def.Count, q;
+            if ((q = Is(0, 0)) > 0) area *= 1 + Math.Min(.6, .08 * q * kills);
+            if ((q = Is(0, 1)) > 0) T *= 1 - Math.Min(.5, .04 * q * lull);
+            if ((q = Is(1, 0)) > 0) dmg *= 1 + .05 * q * coins;
+            if ((q = Is(2, 0)) > 0) area *= 1 + Math.Min(.8, .10 * q * still);
+            if ((q = Is(2, 1)) > 0) dot = 1 + q;
+            if ((q = Is(4, 0)) > 0) num += q;
+            if ((q = Is(4, 1)) > 0) { big = 1 + .35 * q; dmg *= 1 + .8 * q; }
+            if (i == 1) num += core + f[3];
+            return new DemonStat
+            {
+                F = f, Tier = core, Both = both, Dmg = dmg, Area = area, T = T, Num = num, Dot = dot, Big = big, D = def.Damage * dmg, R = def.Range * area,
+                P = Math.Min(.6, def.ProcChance * new[] { 1, 1.7, 2.5 }[core]), Pd = def.ProcDamage * dmg, Every = f[7] > 0 ? def.Every[f[7] - 1] : 0,
+                Calls = both ? 2 : 3, Gamble = Is(1, 1), Revenge = 2 * Is(3, 0), Curse = Is(3, 1), Parry = new[] { 0, 1.6, 3.2, 4, 5 }.Select(v => v * dmg).ToArray(), Show = core > 1
+            };
+        }
+
+        public static HeroStat Hero(HeroGrowth w) => new HeroStat
+        {
+            Hp = 5 + w.Life, Firm = w.Will > 0, Breath = w.Will > 1, Glare = w.Will > 2 ? 1.35 : 1, Calm = w.Will > 3, Ease = w.Will > 4 ? 4 : 0, Last = w.Will > 5,
+            Speed = w.Dodge > 0 ? 1.1 : 1, Slide = w.Dodge > 1 ? 1.25 : 1, Shade = w.Dodge > 2, Opening = w.Dodge > 3, Still = w.Dodge > 4,
+            Safe = 15 + w.Evade, Cd = 48 - 2 * w.Evade, Dash = 1 + w.Dash, Guard = 12 + w.React,
+            Gap = new[] { 36, 34, 31, 28, 26, 24 }[w.React], Perfect = new[] { 6, 6, 7, 7, 8, 8 }[w.React],
+            Wide = w.Parry > 0, Back = w.Parry > 1 ? 1.6 : 1, Deep = w.Parry > 2 ? 1.25 : 1, Chain = w.Parry > 3, Relight = w.Parry > 4, Will = 4 * w.Spirit, Talk = w.Talk
+        };
+
+        public static int DepthOf(int region, int stage) => region * 2 + stage;
+        public static DepthStat Depth(int d) => new DepthStat
+        {
+            D = d, Hp = Math.Pow(1.2, d - 1), More = d > 1 ? 1 : 0, Elite = d > 6 ? 2 : d > 2 ? 1 : 0, Wind = Math.Max(.72, 1 - (d > 3 ? .08 + .03 * (d - 4) : 0)),
+            Pair = d > 4, Hurt = d > 8 ? 2 : 1, Soul = (int)Math.Floor(100 * (1 + .3 * (d - 1)) + .5)
+        };
+
+        static readonly int[] CoreCost = { 80, 200, 360 }, NodeCost = { 50, 110, 220 }, DeepCost = { 90, 170, 280 }, SkillCost = { 50, 70, 100, 140, 190, 250 };
+        static readonly Dictionary<string, int[]> Train = new Dictionary<string, int[]>
+        {
+            ["React"] = new[] { 40, 70, 110, 160, 220 }, ["Dash"] = new[] { 120, 280 }, ["Evade"] = new[] { 40, 70, 110, 160, 220 },
+            ["Life"] = new[] { 50, 80, 120, 170, 230 }, ["Spirit"] = new[] { 40, 70, 110, 160, 220 }, ["Talk"] = new[] { 50, 90, 140, 200 }
+        };
+        public static int DemonCost(int slot, int rank) => Core[slot] > 0 ? CoreCost[Core[slot] - 1] : (slot > 6 ? DeepCost : NodeCost)[rank];
+        public static int DemonMana(int[] ranks) => ranks.Sum(v => v > 0 ? 2 + v : 0);
+        public static int HeroSkillCost(int j) => SkillCost[j];
+        public static int TrainCost(string k, int rank) => Train[k][rank];
+        public static int TrainMax(string k) => Train[k].Length;
+    }
+}
