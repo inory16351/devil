@@ -23,11 +23,17 @@ for k,q in E.items():
     if k=='book_F':  # 입 안쪽에 생기는 틈을 어두운색으로 메운다
         full=max(L.values(),key=lambda m:0) if 0 else np.maximum.reduce([m[...,3] for m in L.values()]); hole=nd.binary_closing(np.pad(full>127,60),iterations=45)[60:-60,60:-60]&(full<200); hole[:, :150]=0; m=L['low']; h=nd.binary_dilation(hole,iterations=2)&(m[...,3]<128); m[h]=(36,28,28,255)
     for n,m in L.items(): add(f'{k}_{n}',Image.fromarray(m,'RGBA'),2.4,20)
-a,f=cut(I+'악마/허기/패링_연계_스프라이트.png'); H,W=f.shape; lab,c=nd.label(nd.binary_dilation(f,iterations=9)); G=[np.zeros_like(f) for _ in range(6)]
-for i in range(1,c+1):
-    m=(lab==i)&f; y,x=np.argwhere(m).mean(0); G[min(2,int(x/W*3))+3*int(y>H/2)]|=m
-for i,m in enumerate(G):
-    x0,y0=(i%3)*W//3-40,(i//3)*H//2-40; w,h=W//3+80,H//2+80; b=np.dstack([a[...,:3],np.where(m,a[...,3],0)]); im=Image.new('RGBA',(w,h)); im.paste(Image.fromarray(b.astype('uint8'),'RGBA').crop((x0,y0,x0+w,y0+h))); add(f'G{i}',im,1.25,22)
+# 악마의 진짜 모습(G)과 그림자에서 솟는 팔(A). 3칸 2줄 시트를 칸마다 나눈다
+def beast(p,c):
+    a,f=cut(p); a[...,1]=np.minimum(a[...,1],np.maximum(a[...,0],a[...,2])); r,g,b=a[...,0],a[...,1],a[...,2]; k=(r<120)&(r-b<60)&(g>30); l=(r+g+b)/3; a[k,0]=l[k]*.80; a[k,1]=l[k]*.76; a[k,2]=l[k]*.98  # 누더기는 차가운 먹색
+    H,W=f.shape; lab,n=nd.label(nd.binary_dilation(f,iterations=9)); G=[np.zeros_like(f) for _ in range(6)]
+    for i in range(1,n+1):
+        m=(lab==i)&f
+        if m.sum()<60: continue
+        y,x=np.argwhere(m).mean(0); G[min(2,int(x/W*3))+3*int(y>H/2)]|=m
+    for i,m in enumerate(G):
+        x0,y0=(i%3)*W//3-40,(i//3)*H//2-40; w,h=W//3+80,H//2+80; b=np.dstack([a[...,:3],np.where(m,a[...,3],0)]); im=Image.new('RGBA',(w,h)); im.paste(Image.fromarray(b.astype('uint8'),'RGBA').crop((x0,y0,x0+w,y0+h))); add(f'{c}{i}',im,1.25,22)
+beast(I+'악마/허기/진짜_모습_스프라이트.png','G'); beast(I+'악마/허기/그림자_팔_스프라이트.png','A')
 # 날아가는 것
 def shape(n,w,h,L,k=2):
     i=Image.new('RGBA',(w*4,h*4),(0,0,0,0)); d=ImageDraw.Draw(i)
@@ -42,10 +48,8 @@ shape('blob',90,90,[((26,20,24,255),[(45,4),(66,10),(84,30),(80,54),(86,72),(62,
 # 블렌더에서 구운 이펙트. 불 온도, 연기, 불투명도를 위에서 아래로 쌓은 흑백 그림으로 저장한다
 for n in('jet','burst','ring','debris','plume','wake'):
     o['bk_'+n]=dict(k=1,st=9999,src='data:image/webp;base64,'+base64.b64encode(open(f'{I}이펙트_연속그림/{n}.webp','rb').read()).decode())
-# 글자
-# 나눔명조 ExtraBold로 미리 찍어 둔 그림
-i=Image.open('글자.png')
-b=io.BytesIO(); i.save(b,'PNG'); o['words']=dict(k=1,st=999,src='data:image/png;base64,'+base64.b64encode(b.getvalue()).decode())
+# 텍스처를 쓰지 않는 빛에 물리는 빈 그림
+i=Image.new('RGBA',(4,4),(255,255,255,0)); b=io.BytesIO(); i.save(b,'PNG'); o['words']=dict(k=1,st=999,src='data:image/png;base64,'+base64.b64encode(b.getvalue()).decode())
 a,f=cut(I+'소품/묘지_소품_원본.png'); lab,_=nd.label(nd.binary_dilation(f,iterations=5)); sz=np.bincount(lab.ravel()); sz[0]=0; L=[(nd.find_objects((lab==k).astype(int))[0],k) for k in sz.argsort()[-8:]]
 L.sort(key=lambda t:(t[0][0].start>540,t[0][1].start))
 for n,(s,k) in zip(('grave1','grave2','tree','column','candle','grass','thistle','fence'),L): b=a[s].copy(); b[lab[s]!=k]=0; add(n,Image.fromarray(b,'RGBA'),1.4,400)

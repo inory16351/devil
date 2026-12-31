@@ -1,6 +1,6 @@
 // ---------- 카메라: 위에서 비스듬히 내려다본다 ----------
 const W=1280,H=720,TH=.86,ST=Math.sin(TH),CT=Math.cos(TH),D=1500,CY=392;
-const BZ=.72,SS=window.SS||(window.MANUAL?1:1.5),cam={x:0,z:0,zoom:BZ,ox:0,oy:0};gl.width=W*SS;gl.height=H*SS;
+const BZ=.54,SS=window.SS||(window.MANUAL?1:1.5),cam={x:0,z:0,zoom:BZ,ox:0,oy:0};gl.width=W*SS;gl.height=H*SS;
 const proj=(x,y,z)=>{const dx=x-cam.x,dz=z-cam.z,s=D/(D+dz*CT-y*ST)*cam.zoom;return[640+dx*s+cam.ox,CY-(dz*ST+y*CT)*s+cam.oy,s]};
 const g=gl.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:true});const HDR=g.getExtension('EXT_color_buffer_float');
 const prog=(v,f)=>{const p=g.createProgram();for(const[t,s]of[[g.VERTEX_SHADER,v],[g.FRAGMENT_SHADER,f]]){const x=g.createShader(t);g.shaderSource(x,'#version 300 es\nprecision highp float;\n'+s);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(x));g.attachShader(p,x)}g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error(g.getProgramInfoLog(p));const u={};return{p,u:n=>u[n]??(u[n]=g.getUniformLocation(p,n))}};
@@ -25,11 +25,11 @@ void main(){vec2 r=vec2(1280.,720.),px=vec2(v.x,1.-v.y)*r;
  vec2 q=(px-off-vec2(640.,${CY}.))/cam.z;float b=-q.y/${D}.;float dz=b*${D}./max(.05,${ST}-b*${CT});float dx=q.x/${D}.*(${D}.+dz*${CT});vec2 w=vec2(dx,dz)+cam.xy;
  // 바닥: 깨진 돌판, 흙, 마른 풀
  vec2 sl=w/vec2(118.,96.);sl.x+=.5*mod(floor(sl.y),2.)+.12*n(w*.01);vec2 id=floor(sl),f=fract(sl);float wob=.05*n(w*.07);float edge=min(min(f.x,1.-f.x)*1.2,min(f.y,1.-f.y))-wob;
- float dirt=smoothstep(.42,.60,fbm(w*.0052+3.)+.28*smoothstep(430.,900.,length(w*vec2(1.,1.35))));
+ float dirt=smoothstep(.42,.60,fbm(w*.0052+3.)+.28*smoothstep(620.,1250.,length(w*vec2(1.,1.35))));
  vec3 stone=mix(vec3(.26,.24,.25),vec3(.33,.30,.29),h(id+3.))*(.82+.3*fbm(w*.03));stone*=mix(.42,1.,smoothstep(.0,.035,edge));
  float crack=smoothstep(.018,.0,abs(n(w*.028+id*3.)-.5))*step(.55,h(id));stone*=1.-.5*crack;
  vec3 soil=mix(vec3(.17,.135,.12),vec3(.27,.21,.16),fbm(w*.018));soil*=.85+.35*n(w*vec2(.25,.09));stone*=gA;soil*=gB;vec3 gr=mix(stone,soil,dirt);if(snow>0.){float sn=smoothstep(.30,.52,fbm(w*.011+11.)+.10*n(w*.09)+.12*smoothstep(.12,.0,edge));gr=mix(gr,vec3(.29,.335,.42)*(.8+.35*n(w*.05))+.10*step(.965,h(floor(w*.55))),sn*snow);}
- float fall=smoothstep(760.,1330.,length(w*vec2(1.,1.5)));gr=mix(gr,vec3(.055,.05,.06),fall);
+ float fall=smoothstep(1040.,1800.,length(w*vec2(1.,1.5)));gr=mix(gr,vec3(.055,.05,.06),fall);
  vec3 li=vec3(.46,.46,.62);for(int i=0;i<nL;i++){float d=distance(w,L[i].xy);li+=LC[i]*L[i].w*pow(max(0.,1.-d/L[i].z),1.7);}
  float lum=dot(li,vec3(.33));float sh=texture(tS,v).r;li*=1.-.62*sh;float hat=smoothstep(.5,.95,sin((w.x+w.y*1.3)*.33+n(w*.02)*8.))*smoothstep(.75,.35,lum);gr*=1.-.22*hat;
  vec3 bg=gr*li;
