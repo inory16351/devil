@@ -1,5 +1,5 @@
 // ---------- 카메라: 위에서 비스듬히 내려다본다 ----------
-const W=1280,H=720,TH=.86,ST=Math.sin(TH),CT=Math.cos(TH),D=1500,CY=392;
+const W=1280,H=720,TH=.86,ST=Math.sin(TH),CT=Math.cos(TH),D=1080,CY=392;
 const BZ=.54,SS=window.SS||(window.MANUAL?1:1.5),cam={x:0,z:0,zoom:BZ,ox:0,oy:0};gl.width=W*SS;gl.height=H*SS;
 const proj=(x,y,z)=>{const dx=x-cam.x,dz=z-cam.z,s=D/(D+dz*CT-y*ST)*cam.zoom;return[640+dx*s+cam.ox,CY-(dz*ST+y*CT)*s+cam.oy,s]};
 const g=gl.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:true});const HDR=g.getExtension('EXT_color_buffer_float');
@@ -18,7 +18,8 @@ void main(){if(cy>0.&&720.-gl_FragCoord.y/${SS.toFixed(2)}>cy+3.*sin(gl_FragCoor
 const PG=prog(VS2,`in vec2 v;uniform sampler2D t;uniform vec4 col;out vec4 o;
 ${NOISE}${DS}
 void main(){float e,k=burn(v,e);o=col*texture(t,v).a*k*(ds.z+e*3.2);}`);
-const PL=prog(FSV,`in vec2 v;out vec4 o;uniform sampler2D tC,tD,tS;uniform vec4 cam;uniform vec2 off;uniform vec4 L[8];uniform vec3 LC[8];uniform int nL;uniform float des,imp,time,snow;uniform vec3 gA,gB;
+const PL=prog(FSV,`in vec2 v;out vec4 o;uniform sampler2D tC,tD,tS;uniform vec4 cam;uniform vec2 off;uniform vec4 L[8];uniform vec3 LC[8];uniform int nL;uniform float des,imp,time,snow;uniform vec3 gA,gB,skA,skB;uniform sampler2D l0,l1,l2,l3;uniform vec3 lp[4];uniform float fa;
+vec4 LY(sampler2D t,vec2 px,vec3 p,vec2 s){vec2 u=vec2((px.x-640.)/p.z+p.x,(px.y-p.y)/p.z+s.y)/s;vec4 c=texture(t,u);return c*step(0.,u.y)*step(u.y,1.);}
 ${NOISE}
 vec4 C(vec2 u){vec4 c=texture(tC,u);return vec4(c.rgb/max(c.a,.001),c.a);}
 void main(){vec2 r=vec2(1280.,720.),px=vec2(v.x,1.-v.y)*r;
@@ -29,10 +30,25 @@ void main(){vec2 r=vec2(1280.,720.),px=vec2(v.x,1.-v.y)*r;
  vec3 stone=mix(vec3(.26,.24,.25),vec3(.33,.30,.29),h(id+3.))*(.82+.3*fbm(w*.03));stone*=mix(.42,1.,smoothstep(.0,.035,edge));
  float crack=smoothstep(.018,.0,abs(n(w*.028+id*3.)-.5))*step(.55,h(id));stone*=1.-.5*crack;
  vec3 soil=mix(vec3(.17,.135,.12),vec3(.27,.21,.16),fbm(w*.018));soil*=.85+.35*n(w*vec2(.25,.09));stone*=gA;soil*=gB;vec3 gr=mix(stone,soil,dirt);if(snow>0.){float sn=smoothstep(.30,.52,fbm(w*.011+11.)+.10*n(w*.09)+.12*smoothstep(.12,.0,edge));gr=mix(gr,vec3(.29,.335,.42)*(.8+.35*n(w*.05))+.10*step(.965,h(floor(w*.55))),sn*snow);}
- float fall=smoothstep(1040.,1800.,length(w*vec2(1.,1.5)));gr=mix(gr,vec3(.055,.05,.06),fall);
+ float wx=w.x/1560.,ez=1.-pow(min(1.,abs(wx)),4.);float jag=46.*(n(vec2(w.x*.013,3.))-.5)+22.*(n(vec2(w.x*.05,8.))-.5);
+ float back=775.*sqrt(sqrt(max(0.,ez)))+jag,fr0=-690.*sqrt(sqrt(max(0.,ez)))-jag;
+ float land=(b>=0.70)?0.:smoothstep(back+3.,back-3.,w.y)*smoothstep(fr0-3.,fr0+3.,w.y);
+ float lip=smoothstep(34.,0.,min(back-w.y,w.y-fr0));gr*=1.-.45*lip;gr+=.05*smoothstep(9.,0.,back-w.y);
+ float fall=smoothstep(900.,1500.,length(w*vec2(1.,1.5)));gr=mix(gr,vec3(.10,.09,.11),fall*.6);
  vec3 li=vec3(.46,.46,.62);for(int i=0;i<nL;i++){float d=distance(w,L[i].xy);li+=LC[i]*L[i].w*pow(max(0.,1.-d/L[i].z),1.7);}
  float lum=dot(li,vec3(.33));float sh=texture(tS,v).r;li*=1.-.62*sh;float hat=smoothstep(.5,.95,sin((w.x+w.y*1.3)*.33+n(w*.02)*8.))*smoothstep(.75,.35,lum);gr*=1.-.22*hat;
  vec3 bg=gr*li;
+ // 멀수록 공기 색이 섞인다
+ bg=mix(bg,skB*.42,.55*smoothstep(120.,1050.,dz));
+ if(land<1.){float hy=lp[2].y;vec3 sk=mix(skB,skA,smoothstep(hy,hy-330.,px.y));sk+=skB*.35*fbm(vec2(px.x*.004+cam.x*.0002+time*.0004,px.y*.012))*smoothstep(hy-260.,hy,px.y);
+  vec4 q0=LY(l0,px,lp[0],vec2(2048.,430.));sk=sk*(1.-q0.a)+q0.rgb;sk+=skB*.10*smoothstep(150.,0.,abs(px.y-lp[0].y+20.))*n(vec2(px.x*.006-time*.002,2.));
+  vec4 q1=LY(l1,px,lp[1],vec2(2048.,400.));sk=sk*(1.-q1.a)+q1.rgb;sk+=skB*.12*smoothstep(110.,0.,abs(px.y-lp[1].y+14.))*n(vec2(px.x*.008+time*.003,5.));
+  vec4 q2=LY(l2,px,lp[2],vec2(2048.,340.));sk=sk*(1.-q2.a)+q2.rgb;
+  // 배경 밑동은 안개에 잠기고, 더 아래는 빈 어둠이다
+  float ms=smoothstep(lp[1].y-70.,lp[2].y+6.,px.y+26.*(n(vec2(px.x*.007+cam.x*.002+time*.002,px.y*.012))-.5));sk=mix(sk,mix(skB*.34,skA*.45,smoothstep(lp[2].y,lp[2].y+190.,px.y)),ms);sk*=.82;
+  // 앞쪽 땅끝 아래는 절벽
+  float dn=fr0-w.y;if(b<.70&&dn>0.&&w.y<back){float rk=n(vec2(w.x*.035,dn*.006))*.7+.3*n(vec2(w.x*.11,dn*.02));sk=mix(gA*vec3(.13,.12,.15)*(.4+rk),skA*.35,smoothstep(0.,210.,dn+60.*n(vec2(w.x*.02,1.))));}
+  bg=mix(sk,bg,land);}
  // 종이 캐릭터
  vec2 u=v+(vec2(n(px*.05),n(px*.05+9.))-.5)*2.4/r;vec4 c=C(u);vec4 dt=texture(tD,u);dt.rgb/=max(dt.a,.001);float Lm=dt.r*2.,side=dt.g*2.-1.,key=step(.5,dt.b),front=(dt.b-.5*key)*2.05;
  float e=0.,e2=0.;for(int i=0;i<8;i++){float a=float(i)*.7854;vec4 m=C(u+vec2(cos(a),sin(a))*1.25/r);e+=1.-m.a;e2+=step(.09,distance(m.rgb,c.rgb))*m.a;}
@@ -42,7 +58,7 @@ void main(){vec2 r=vec2(1280.,720.),px=vec2(v.x,1.-v.y)*r;
  col=mix(col,col*.38,clamp(e2/8.,0.,1.)*.5);col=mix(col,vec3(.05,.04,.05),smoothstep(.15,.7,e/8.)*.75);col+=vec3(.95,.62,.28)*rim*Lm*.30*smoothstep(.0,.25,dot(c.rgb,vec3(.33))+.1);
  if(distance(c.rgb,vec3(1.,.894,.549))<.09)col=vec3(1.7,1.2,.55);
  vec3 f3=mix(bg,col,c.a);float g1=dot(f3,vec3(.3,.55,.15));f3=mix(f3,g1*vec3(.55,.80,1.25),des*(1.-.55*c.a));
- f3=mix(f3,mix(vec3(.015,.01,.02),c.rgb*vec3(1.1,.75,.4)*.55,c.a),imp);o=vec4(f3,c.a*mix(.35,1.,key));}`);
+ f3=mix(f3,mix(vec3(.015,.01,.02),c.rgb*vec3(1.1,.75,.4)*.55,c.a),imp);{vec4 q=LY(l3,px,lp[3],vec2(2048.,210.));f3*=1.-q.a*fa;}o=vec4(f3,c.a*mix(.35,1.,key));}`);
 // 빛 이펙트: 더하기 합성
 const PF=prog(`layout(location=0)in vec2 p;layout(location=1)in vec2 q;layout(location=2)in vec4 c;layout(location=3)in vec4 m;out vec2 v;out vec4 k;out vec4 z;void main(){v=q;k=c;z=m;gl_Position=vec4(p.x/640.-1.,1.-p.y/360.,0,1);}`,`in vec2 v;in vec4 k,z;out vec4 o;uniform float time;uniform sampler2D tx;
 ${NOISE}

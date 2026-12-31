@@ -54,4 +54,9 @@ a,f=cut(I+'소품/묘지_소품_원본.png'); lab,_=nd.label(nd.binary_dilation(
 L.sort(key=lambda t:(t[0][0].start>540,t[0][1].start))
 for n,(s,k) in zip(('grave1','grave2','tree','column','candle','grass','thistle','fence'),L): b=a[s].copy(); b[lab[s]!=k]=0; add(n,Image.fromarray(b,'RGBA'),1.4,400)
 R=lambda p:open(p).read()
-h=R('game.html').replace('/*GFX*/',R('gfx.js')+R('fluid.js')).replace('/*GAME*/',R('game.js')).replace('/*IMG*/{}',json.dumps(o)).replace('/*JOINT*/{}',R('joints.json')).replace('/*EJ*/{}',json.dumps(E)); open('../../전투_손맛_시험.html','w').write(h); print(len(h)//1024,'KB')
+BG={}   # 배경 그림: 이미지/배경/<지역>_<겹>.png
+for i,rn in enumerate(['안식','심판','수명','기록']):
+    for j,ln in enumerate(['먼','가운데','가까운','맨앞']):
+        f=f'{I}배경/{rn}_{ln}.png'
+        if os.path.exists(f): m=Image.open(f).convert('RGBA').resize((2048,512)); b=io.BytesIO(); m.save(b,'WEBP',quality=82); BG[f'{i}_{j}']='data:image/webp;base64,'+base64.b64encode(b.getvalue()).decode()
+h=R('game.html').replace('/*GFX*/',R('gfx.js')+R('layers.js').replace('/*BGI*/{}',json.dumps(BG))+R('fluid.js')).replace('/*GAME*/',R('game.js')).replace('/*IMG*/{}',json.dumps(o)).replace('/*JOINT*/{}',R('joints.json')).replace('/*EJ*/{}',json.dumps(E)); open('../../전투_손맛_시험.html','w').write(h); print(len(h)//1024,'KB')

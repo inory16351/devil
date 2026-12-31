@@ -1,0 +1,59 @@
+<!doctype html><html lang=ko><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>악마 설득 시험판</title>
+<style>
+*{box-sizing:border-box;word-break:keep-all}body{margin:0;min-height:100vh;background:radial-gradient(120% 80% at 50% 0,#241a1c,#0b090b 70%);color:#e9dcc6;font:16px/1.55 "Nanum Myeongjo","Apple SD Gothic Neo","Malgun Gothic",serif}
+main{max-width:940px;margin:auto;padding:16px}button{font:inherit;color:inherit;background:#211a1d;border:1px solid #54434a;border-radius:4px;padding:11px 14px;cursor:pointer;text-align:left}button:focus-visible,input:focus-visible{outline:2px solid #e8c37a;outline-offset:2px}button:disabled{opacity:.42;cursor:default}
+#tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}#tabs button{padding:7px 14px}#tabs [aria-pressed=true]{border-color:var(--c);box-shadow:inset 0 -3px var(--c)}
+#top{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:center}#who{height:300px;display:grid;place-items:end center;position:relative}#who:after{content:"";position:absolute;bottom:0;width:70%;height:26px;border-radius:50%;background:#000;filter:blur(10px)}#who img{height:280px;max-width:100%;object-fit:contain;z-index:1;filter:brightness(.8) drop-shadow(0 0 22px #000);transition:transform .35s,filter .35s}
+#who.win img{transform:translateY(8px) scale(.96);filter:brightness(1)}#who.lose img{transform:scale(1.1);filter:brightness(.5) drop-shadow(0 0 14px var(--c))}
+#wh{position:relative;max-width:290px;margin:auto;width:100%}#wh svg{display:block;width:100%}#ptr{position:absolute;left:50%;top:-4px;margin-left:-9px;border:9px solid transparent;border-top:18px solid #e8c37a;z-index:2}#num{position:absolute;inset:0;display:grid;place-items:center;text-align:center;pointer-events:none}#num b{font-size:30px;display:block;line-height:1.1}
+.m{display:flex;gap:10px;align-items:center;margin:6px 0}.m span:first-child{width:3em}.bar{flex:1;height:10px;background:#2a2124;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;transition:width .5s}.m b{width:3.2em;text-align:right}
+#say{min-height:58px;font-size:20px;margin:14px 0 10px;padding-left:14px;border-left:3px solid var(--c)}#opt{display:grid;gap:8px}#opt button{display:flex;gap:12px}#opt em{font-style:normal;flex:none;opacity:.65}#opt .pick{border-color:var(--c);opacity:1}#go{position:sticky;bottom:8px;width:100%;text-align:center;background:var(--c);border-color:var(--c);color:#fff;font-size:18px;text-shadow:0 1px 3px #000}#log{min-height:52px;margin:10px 0;color:#c9b99f}label{display:flex;gap:8px;align-items:center;margin:8px 0}input{width:18px;height:18px;accent-color:var(--c)}
+#lv{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}#lv button{padding:4px 12px}.ev{animation:e 1.1s ease-in-out infinite}@keyframes e{50%{fill:#7a0c16}}body.fin{background:radial-gradient(90% 60% at 50% 20%,#3a0a10,#050304 75%)}#who.over img{transform:scale(1.35)!important;filter:brightness(.18) drop-shadow(0 0 22px #ff3040)!important}
+@media(min-width:1100px){main{max-width:1200px;display:grid;grid-template-columns:400px 1fr;column-gap:56px;align-content:start;padding:20px 24px}main>*{grid-column:2}#tabs{grid-column:1/3}#top{grid-column:1;grid-row:2/12;grid-template-columns:1fr;gap:18px;align-self:start}#who{height:330px}#who img{height:320px}#say{font-size:23px;margin-top:22px}#opt button{padding:15px 16px}}
+#go:disabled{opacity:1;filter:brightness(.4)}
+@media(max-width:600px){#log{margin-bottom:0}#who{height:190px}#who img{height:180px}#top{gap:8px}#num b{font-size:22px}#num{font-size:13px}#say{font-size:18px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<main><div id=tabs></div>
+<div id=top><div id=who><img id=im alt=""></div><div id=wh><div id=ptr></div><svg viewBox="-105 -105 210 210"><g id=sp></g><circle r=52 fill="#120e10" stroke="#54434a"/></svg><div id=num></div></div></div>
+<div class=m><span>잠식</span><div class=bar><i id=eb style="background:#c3202c"></i></div><b id=en></b></div>
+<div class=m><span>의심</span><div class=bar><i id=sb style="background:#b7a36a"></i></div><b id=sn></b></div>
+<div id=lv><span>시작 잠식</span></div><label><input type=checkbox id=pr><span id=pt></span></label>
+<div id=say aria-live=polite></div><div id=opt></div><div id=log aria-live=polite></div><button id=go></button></main>
+<script>
+const D=/*DATA*/,IM=/*IMG*/;
+const $=i=>document.getElementById(i),CELL={2:5,1:1,0:-6},N=20,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let fin=false,rnd=Math.random,d=0,q=0,er=60,su=20,won=0,st='ask',ch=null,rot=0,tm=0;
+const EMB=window.EMB,lies=[];const base=()=>10+(EMB?EMB.will:0)+($('pr').checked?3:0)-Math.floor(su/25),grab=()=>er>=100?4:er>=75?3:er>=50?2:0,lim=v=>Math.max(2,Math.min(20-Math.max(2,grab()),v)),cells=a=>lim(base()+CELL[a]),cap=v=>Math.max(0,Math.min(100,v));
+function wheel(k){ // 칸 0은 대성공, 19는 대실패. 성공 칸은 섞어 놓아 돌 때 긴장감을 준다
+  const ord=[0,10,5,15,2,12,7,17,4,14,9,18,1,11,6,16,3,13,8,19],on=new Set(ord.slice(0,k)),g=grab(),ev=new Set(ord.slice(20-(g||1))),c=D[d].c;let h='';
+  for(let i=0;i<N;i++){const a=(i-.47)/N*6.2832-1.5708,b=(i+.47)/N*6.2832-1.5708,f=r=>[Math.cos(a)*r,Math.sin(a)*r,Math.cos(b)*r,Math.sin(b)*r].map(v=>v.toFixed(2)),o=f(100),n=f(58);
+    h+=`<path d="M${n[0]} ${n[1]}L${o[0]} ${o[1]}A100 100 0 0 1 ${o[2]} ${o[3]}L${n[2]} ${n[3]}A58 58 0 0 0 ${n[0]} ${n[1]}" fill="${i==0?'#e8c37a':ev.has(i)?'#000':on.has(i)?c:'#2a2124'}" stroke="${ev.has(i)?'#ff3040':'none'}" ${ev.has(i)&&g?'class="ev" stroke-width="2"':''}/>`}
+  $('sp').innerHTML=h;$('num').innerHTML=`<div><b>${k} / 20</b>성공 칸${g?`<br><span style="color:#ff5a66">잠식 칸 ${g}</span>`:''}</div>`;return[on,ev]}
+function bars(){$('eb').style.width=er+'%';$('en').textContent=er+'%';$('sb').style.width=su+'%';$('sn').textContent=su}
+function ask(){st='ask';ch=null;$('who').className='';const Q=D[d].q[q];$('say').textContent=fin&&q==0?D[d].fin:Q.t;document.body.classList.toggle('fin',fin);wheel(lim(base()));$('opt').innerHTML='';
+  Q.o.map(o=>[rnd(),o]).sort((a,b)=>a[0]-b[0]).forEach(([,o])=>{const b=document.createElement('button');b.innerHTML=`<em>${o[1]}</em><span>${o[0]}</span>`;b.onclick=()=>pick(o,b);$('opt').append(b)});
+  $('go').disabled=true;$('go').textContent='할 말을 고르세요';$('pr').disabled=false}
+function pick(o,b){if(st!='ask')return;if(o[1]=='기만')lies.push(o[0]);st='ready';ch=o;$('pr').disabled=true;for(const x of $('opt').children){x.disabled=true}b.classList.add('pick');
+  const k=cells(o[2]),e=k-base();wheel(k);$('log').textContent=e>2?`악마가 말을 멈췄다. 성공 칸이 ${e}개 늘었다.`:e<0?`악마의 눈빛이 변했다. 성공 칸이 ${-e}개 줄었다.`:'악마가 가만히 듣고 있다.';$('go').disabled=false;$('go').textContent='인장 돌리기';$('go').focus({preventScroll:true})}
+function spin(){st='spin';$('go').disabled=true;const[on,ev]=wheel(cells(ch[2])),r=Math.floor(rnd()*N),t0=performance.now(),from=rot%360,to=360*5-r*18+(rnd()-.5)*11,T=calm?1:2900;
+  const f=t=>{const u=Math.min(1,(t-t0)/T);rot=from+(to-from)*(1-Math.pow(1-u,3.4));$('sp').setAttribute('transform',`rotate(${rot})`);u<1?requestAnimationFrame(f):done(r,on.has(r),ev.has(r))};requestAnimationFrame(f)}
+function done(r,ok,hit){if(fin)return last(r,ok,hit);const[,ty,a]=ch,lie=ty=='기만',e0=er,s0=su;let end=q==2,m;
+  if(hit&&grab()){er=cap(er+10);end=true;m='잠식 칸에 걸렸다. 악마가 네 입으로 대답했다.'}
+  else if(hit){er=cap(er+5);if(lie)su=cap(su+10);end=true;m='대실패. 악마가 대화를 끊었다.'}
+  else if(ok){won++;er=cap(er-(lie?6:4)*(r==0?2:1));if(lie)su=cap(su+5);m=r==0?'대성공. 효과가 두 배가 된다.':'성공.'}
+  else{if(a==0)er=cap(er+3);if(lie)su=cap(su+10);m='실패.'}
+  if(end&&won==3){er=cap(er-3);m+=' 세 번 모두 설득해 잠식이 3 더 내려갔다.'}
+  $('who').className=ok?'win':'lose';$('say').textContent=hit||(!ok&&a==0)?D[d].bad:ok?D[d].best:D[d].mid;
+  const g=(n,x,y)=>x==y?'':` ${n} ${y>x?'+':'−'}${Math.abs(y-x)}`;m+=g('잠식',e0,er)+g('의심',s0,su);
+  if(su>=100){m+=' 거짓말이 들켰다. 그날 밤 잠식이 25 오른다.';er=cap(er+25);su=0;end=true}
+  $('log').textContent=m;bars();$('go').disabled=false;st=er>=100?'fin':end?'end':'next';$('go').textContent=er>=100?'잠식 100%. 마지막 대화를 시작한다':end?(EMB?'대화를 마친다':'대화가 끝났다. 다시 하기'):'계속 듣는다'}
+function last(r,ok,hit){const lie=ch[1]=='기만';let m;if(ok)won+=r==0?2:1;su=cap(su+(lie?ok?5:10:0));$('who').className=ok?'win':'lose';
+  const dead=hit||won+(2-q)*2<2||(q==2&&won<2),live=!dead&&won>=2;m=hit?'잠식 칸에 걸렸다.':ok?`성공. ${Math.min(won,2)} / 2`:`실패. ${won} / 2`;
+  if(live){er=80;fin=false;m+=' 몸을 되찾았다. 잠식이 80%로 내려갔다.';$('say').textContent=D[d].out;document.body.classList.remove('fin')}else if(dead){m+=' 게임 오버. 악마가 몸을 차지했다.';$('say').textContent=D[d].over;$('who').className='lose over'}else $('say').textContent=ok?D[d].best:ch[2]==0?D[d].bad:D[d].mid;
+  $('log').textContent=m;bars();$('go').disabled=false;st=live?'end':dead?'dead':'next';$('go').textContent=live?(EMB?'대화를 마친다':'대화가 끝났다. 다시 하기'):dead?(EMB?'눈을 감는다':'처음부터 다시'):'계속 버틴다'}
+$('go').onclick=()=>{if(EMB&&(st=='end'||st=='dead')){parent.postMessage({er,su,lies,dead:st=='dead'},'*');return}if(st=='fin'){open_(d);return}if(st=='dead'){er=60;su=20;open_(d);return}if(st=='ready')spin();else if(st=='next'){q++;$('log').textContent='';ask()}else if(st=='end'){if(er<=0){er=60;su=20}open_(d)}};
+function open_(i){d=i;q=won=0;fin=er>=100;document.body.style.setProperty('--c',D[i].c);$('im').src=IM[D[i].n];$('im').alt=D[i].n+'의 악마';$('pt').textContent='미리 해 둔 행동: '+D[i].prep+' (성공 칸 +3)';[...$('tabs').children].forEach((b,j)=>b.setAttribute('aria-pressed',j==i));$('log').textContent='';bars();ask();if(fin)$('log').textContent='몸의 감각이 사라진다. 세 번 안에 두 번 설득해야 살아남는다.'}
+for(const v of[20,50,75,100]){const b=document.createElement('button');b.textContent=v+'%';b.onclick=()=>{if(st!='spin'){er=v;su=20;open_(d)}};$('lv').append(b)}
+D.forEach((x,i)=>{const b=document.createElement('button');b.textContent=x.n;b.onclick=()=>{if(st!='spin')open_(i)};$('tabs').append(b)});$('pr').onchange=()=>st=='ask'&&wheel(lim(base()));if(EMB){$('tabs').hidden=$('lv').hidden=true;$('tabs').style.display=$('lv').style.display='none';$('pr').checked=EMB.prep;$('pr').parentNode.style.display='none';er=EMB.er;su=EMB.su;open_(D.findIndex(x=>x.n==EMB.n))}else open_(0);
+</script></html>
