@@ -3,9 +3,10 @@
 // 일반 노드는 세 번까지 올린다. 처음 열면 새 효과가 붙고, 세 번째에 그 효과가 강해진다. 핵심 노드는 한 번만 연다
 // 두 번째 핵심까지 열면 세 번째 층이 나온다. 권능은 일정 시간마다 저절로 나가고, 호응은 아슬아슬한 회피에 악마가 답한다
 const NODES=[
- {n:'공격력 +25%',k:'dmg',v:.25},{n:'범위 +20%',k:'area',v:.20},{n:'첫 번째 핵심',core:1},
- {n:'공격력 +25%',k:'dmg',v:.25},{n:'속도 +15%',k:'rate',v:.15},{n:'범위 +20%',k:'area',v:.20},{n:'두 번째 핵심',core:2},
- {n:'권능 · 공격력 +15%',k:'dmg',v:.15},{n:'호응 · 속도 +10%',k:'rate',v:.10},{n:'세 번째 핵심',core:3}];
+ {n:'공격력 +25%',k:'dmg',v:.25,mind:3},{n:'범위 +20%',k:'area',v:.20,mind:3},{n:'첫 번째 핵심',core:1,mind:7},
+ {n:'공격력 +25%',k:'dmg',v:.25,mind:3},{n:'속도 +15%',k:'rate',v:.15,mind:4},{n:'범위 +20%',k:'area',v:.20,mind:3},{n:'두 번째 핵심',core:2,mind:9},
+ {n:'권능 · 공격력 +15%',k:'dmg',v:.15,mind:5},{n:'호응 · 속도 +10%',k:'rate',v:.10,mind:4},{n:'세 번째 핵심',core:3,mind:12}];
+// mind=한 번 올릴 때마다 오르는 악마의 정신력
 // T=평소 공격 간격(초) d=피해 r=범위 p=확률 공격이 터질 확률 pd=확률 공격의 피해
 const DEMONS=[
  {n:'허기',T:2.6,d:1.9,r:95,p:.12,pd:3,auto:'깨물기',autoD:'가까운 적의 발밑에서 턱이 솟아 문다',proc:'통째로 삼키기',procD:'깨물 때 확률로 두 배 큰 입이 한 번 더 문다',par:'먹어 치우기',
@@ -50,14 +51,14 @@ function demonStat(i,n,br,c={}){
 // 수련은 몸의 기본 능력을 한 단계씩 올리고, 기술은 새 효과를 하나씩 붙인다. 수련은 순서 없이, 기술은 앞에서부터 연다
 const SEC=v=>(v/60).toFixed(2)+'초';
 const TRAIN={
- 반응:{n:'패링 반응 속도',max:5,cost:[40,70,110,160,220],t:s=>`판정 ${SEC(s.guard)} · 완벽 ${SEC(s.perfect)} · 실패 빈틈 ${SEC(s.gap-12)}`},
- 대쉬:{n:'최대 대시 횟수',max:2,cost:[120,280],t:s=>`연속 ${s.dash}회`},
- 판정:{n:'회피 판정',max:5,cost:[40,70,110,160,220],t:s=>`무적 ${SEC(s.safe)} · 재사용 ${SEC(s.cd)}`},
- 생명:{n:'생명력',max:5,cost:[50,80,120,170,230],t:s=>`램프 불 ${s.hp}개`},
- 기력:{n:'의지력',max:5,cost:[40,70,110,160,220],t:s=>`의지력 +${s.will}`},
- 설득:{n:'설득 확률',max:4,cost:[50,90,140,200],t:s=>`룰렛 성공 칸 +${s.talk} (${5*s.talk}%)`}};
+ 반응:{n:'패링 반응 속도',mind:2,max:5,cost:[40,70,110,160,220],t:s=>`판정 ${SEC(s.guard)} · 완벽 ${SEC(s.perfect)} · 실패 빈틈 ${SEC(s.gap-12)}`},
+ 대쉬:{n:'최대 대시 횟수',mind:3,max:2,cost:[120,280],t:s=>`연속 ${s.dash}회`},
+ 판정:{n:'회피 판정',mind:2,max:5,cost:[40,70,110,160,220],t:s=>`무적 ${SEC(s.safe)} · 재사용 ${SEC(s.cd)}`},
+ 생명:{n:'생명력',mind:2,max:5,cost:[50,80,120,170,230],t:s=>`램프 불 ${s.hp}개`},
+ 기력:{n:'의지력',mind:4,max:5,cost:[40,70,110,160,220],t:s=>s.will?'속삭임이 '+['조금','제법','꽤','많이','아득히'][s.will/4-1]+' 멀어졌다':'속삭임이 귓가에 맴돈다'},
+ 설득:{n:'설득 확률',mind:3,max:4,cost:[50,90,140,200],t:s=>`룰렛 성공 칸 +${s.talk} (${5*s.talk}%)`}};
 const HERO={
- 의지:[['굳은 마음','맞았을 때 밀려나는 거리와 빈틈이 절반으로 줄어든다'],['차분한 숨','한 대도 맞지 않고 방의 적을 모두 처치하면 램프 불이 하나 켜진다'],['단단한 눈빛','램프 불이 둘 이하로 남으면 악마의 평소 공격이 35% 빨라진다'],['태연한 얼굴','하루에 오르는 의심이 절반으로 줄어든다'],['속마음 감추기','하루에 오르는 잠식이 4 줄어든다'],['내 몸은 내 것','한 판에 한 번, 쓰러질 때 램프 불 둘을 남기고 버틴다']],
+ 의지:[['굳은 마음','맞았을 때 밀려나는 거리와 빈틈이 절반으로 줄어든다'],['차분한 숨','한 대도 맞지 않고 방의 적을 모두 처치하면 램프 불이 하나 켜진다'],['단단한 눈빛','램프 불이 둘 이하로 남으면 악마의 평소 공격이 35% 빨라진다'],['태연한 얼굴','하루에 오르는 의심이 절반으로 줄어든다'],['속마음 감추기','던전에서 돌아올 때 오르는 잠식이 4 줄어든다'],['내 몸은 내 것','한 판에 한 번, 쓰러질 때 램프 불 둘을 남기고 버틴다']],
  회피:[['가벼운 발','이동이 10% 빨라진다'],['긴 미끄러짐','회피 거리가 25% 늘어난다'],['그림자 걸음','회피를 시작한 자리에 그림자 고리가 터져 가까운 적이 느려지고 다친다'],['빈틈 찾기','아슬아슬하게 피하면 악마의 다음 공격이 바로 나간다'],['잡히지 않는 아이','아슬아슬하게 피하면 방 안의 모든 적이 2초 동안 느려진다']],
  패링:[['넓은 불빛','패링하면 주변 적도 밀려나며 비틀거린다'],['되받아치기','완벽하지 않은 패링의 연계 피해가 60% 늘어난다'],['깊은 어둠','모든 패링 연계의 피해가 25% 늘어난다'],['연달아 막기','2초 안에 이어서 패링하면 연계 피해가 한 번에 20%씩, 최대 60% 늘어난다'],['꺼지지 않는 불','완벽하게 다섯 번 패링할 때마다 램프 불이 하나 켜진다']]};
 const newHero=()=>({의지:0,회피:0,패링:0,반응:0,대쉬:0,판정:0,생명:0,기력:0,설득:0});
@@ -67,8 +68,19 @@ function heroStat(w={}){w={...newHero(),...w};const a=w.의지,b=w.회피,c=w.�
  speed:b>0?1.1:1,slide:b>1?1.25:1,shade:b>2,opening:b>3,still:b>4,safe:15+w.판정,cd:48-2*w.판정,dash:1+w.대쉬,
  guard:12+r,gap:[36,34,31,28,26,24][r],perfect:[6,6,7,7,8,8][r],wide:c>0,back:c>1?1.6:1,deep:c>2?1.25:1,chain:c>3,relight:c>4,
  will:4*w.기력,talk:w.설득}}
-// 은신처의 의지력. 수련과 기술을 하나 올릴 때마다 조금씩 오른다
-const heroWill=w=>{w={...newHero(),...w};return 4*w.기력+2*w.의지+w.회피+w.패링+w.반응+w.대쉬+w.판정+w.생명+w.설득};
+// ---------- 정신력과 잠식 ----------
+// 정신력은 화면에 숫자로 드러내지 않는 내부 능력치다. 악마는 노드를, 주인공은 수련과 기술을 올릴 때마다 정해진 만큼 오른다
+// 악마의 정신력이 주인공보다 높아지는 순간 악마가 먼저 말을 걸어 잠식을 높이려 한다. 말로 이기면 악마의 정신력이 내려간다
+// cut=말로 한 번 이겼을 때 깎이는 양, lose=대화에서 한 번 질 때 오르는 잠식, fail=악마가 먼저 건 대화에서 질 때 오르는 잠식, gain=질 때 오르는 악마의 정신력, back=깎인 정신력이 하루에 돌아오는 양
+const MIND={hero:12,demon:[8,9,8,10,10],skill:{의지:3,회피:2,패링:2},candle:2,cut:{설득:3,약속:3,기만:5},lose:3,fail:6,gain:2,back:1,tame:2,tameMax:10,cap:25};
+// 하루가 지날 때 악마가 억지로 말을 걸 확률. 주인공의 정신력이 낮을수록 높다
+const callP=gap=>gap>0?Math.min(.9,.2+.07*gap):0;
+const demonMind=(i,R,cut=0)=>Math.max(0,MIND.demon[i]+ranksOf(R).reduce((a,v,k)=>a+v*NODES[k].mind,0)-cut);
+const heroMind=(w,med=0)=>{w={...newHero(),...w};return MIND.hero+MIND.candle*med+Object.keys(TRAIN).reduce((a,k)=>a+TRAIN[k].mind*w[k],0)+Object.keys(HERO).reduce((a,k)=>a+MIND.skill[k]*w[k],0)};
+// 계약이 길수록 같은 차이로도 더 많이 잠식된다. 첫날 1배에서 천천히 늘고 아무리 오래 지나도 2배를 넘지 않는다
+const bond=cd=>1+(Math.max(1,cd)-1)/(Math.max(1,cd)+9);
+// 던전에 한 번 다녀올 때 변하는 잠식. gap=악마의 정신력-주인공의 정신력
+const erode=(gap,cd,ease=0)=>gap>0?Math.max(1,Math.min(MIND.cap,Math.round(gap*bond(cd)))-ease):-Math.min(5,Math.ceil(-gap/4));
 // 예전 저장(갈래마다 여덟 칸)을 수련과 기술로 옮긴다. 이미 연 효과는 잃지 않는다
 function moveHero(w){if('반응'in w)return w;const n=k=>w[k]||0,keep=(k,L)=>L.filter(i=>i<n(k)).length;return{...newHero(),의지:keep('의지',[1,2,3,4,6,7]),회피:keep('회피',[0,2,4,5,7]),패링:keep('패링',[2,3,5,6,7]),
  생명:(n('의지')>0)+(n('의지')>5),판정:n('회피')>3?5:n('회피')>1?4:0,대쉬:+(n('회피')>6),반응:n('패링')>4?5:n('패링')>1?4:n('패링')>0?3:0}}
@@ -77,6 +89,6 @@ function moveHero(w){if('반응'in w)return w;const n=k=>w[k]||0,keep=(k,L)=>L.f
 const STAGES=5,depthOf=(rg,st)=>rg*2+st;
 const RULES=[[2,'방마다 적이 하나 더 나온다'],[3,'붉은 고리를 두른 정예가 방마다 하나씩 섞인다'],[4,'적이 공격을 준비하는 시간이 짧아진다'],[5,'두 적이 잇달아 공격한다'],[7,'정예가 둘로 늘어난다'],[9,'맞으면 램프 불이 두 개 꺼진다']];
 function depthStat(d){return{d,hp:1.2**(d-1),more:d>1?1:0,elite:d>6?2:d>2?1:0,wind:Math.max(.72,1-(d>3?.08+.03*(d-4):0)),pair:d>4,hurt:d>8?2:1,soul:Math.round(100*(1+.3*(d-1))),rules:RULES.filter(r=>r[0]<=d).map(r=>r[1])}}
-// ---------- 비용과 마력 ----------
-const demonCost=(k,rk)=>NODES[k].core?[80,200,360][NODES[k].core-1]:(k>6?[90,170,280]:[50,110,220])[rk],demonMana=R=>R.reduce((a,v)=>a+(v?3+v-1:0),0),heroCost=j=>[50,70,100,140,190,250][j],trainCost=(k,r)=>TRAIN[k].cost[r];
-if(typeof module!='undefined')module.exports={NODES,DEMONS,demonStat,ranksOf,HERO,TRAIN,newHero,moveHero,heroWill,heroStat,depthStat,depthOf,STAGES,RANK,nodeName,nodeText,demonCost,demonMana,heroCost,trainCost};
+// ---------- 비용 ----------
+const demonCost=(k,rk)=>NODES[k].core?[80,200,360][NODES[k].core-1]:(k>6?[90,170,280]:[50,110,220])[rk],heroCost=j=>[50,70,100,140,190,250][j],trainCost=(k,r)=>TRAIN[k].cost[r];
+if(typeof module!='undefined')module.exports={NODES,DEMONS,demonStat,ranksOf,HERO,TRAIN,newHero,moveHero,heroStat,MIND,demonMind,heroMind,callP,bond,erode,depthStat,depthOf,STAGES,RANK,nodeName,nodeText,demonCost,heroCost,trainCost};

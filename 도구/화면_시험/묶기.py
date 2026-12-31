@@ -35,6 +35,7 @@ for s,f in dict(F='앞',B='뒤').items():
     for n,q in dict(body='몸',head='머리',armA='팔1',armB='팔2',earA='귀1',earB='귀2').items(): part(f'rab_{s}_{n}',R+f'악마/허기/사역마/{f}/{q}.png',3)
 rg=open('뼈대.js').read().replace('/*PART*/{}',json.dumps(PT)).replace('/*JOINT*/{}',json.dumps(JT)).replace('/*EJ*/{}',json.dumps(EJ)).replace('/*SHARED*/',shared)
 h=h.replace('/*RULES*/',open(Z+'강화.js').read().split('if(typeof module')[0])
+h=h.replace('/*MIND*/',open('정신력.js').read())
 h=h.replace('/*PMT*/',json.dumps(json.load(open('../설득_시험/상황_설명.json'))['약속'],ensure_ascii=False))
 h=h.replace('/*MAP*/',rg+open('맵.js').read()+open('구속구.js').read().replace('/*SAY*/{}',json.dumps(json.load(open('악마_말.json')),ensure_ascii=False)))
 for k,v in [('IMG',I),('PIC',P),('SLOT',SL),('TALK',open('../../악마_설득_시험.html').read()),('FIGHT',open('../../전투_손맛_시험.html').read())]: h=h.replace(f'/*{k}*/',j(v),1)

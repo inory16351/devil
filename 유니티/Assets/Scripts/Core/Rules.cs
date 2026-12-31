@@ -23,7 +23,6 @@ namespace Pact
     {
         public int Will, Dodge, Parry;                                          // 기술
         public int React, Dash, Evade, Life, Spirit, Talk;                      // 수련
-        public int ManaResist => 4 * Spirit + 2 * Will + Dodge + Parry + React + Dash + Evade + Life + Talk;
     }
 
     /// <summary>시간은 모두 60분의 1초 단위다.</summary>
@@ -104,9 +103,27 @@ namespace Pact
             ["Life"] = new[] { 50, 80, 120, 170, 230 }, ["Spirit"] = new[] { 40, 70, 110, 160, 220 }, ["Talk"] = new[] { 50, 90, 140, 200 }
         };
         public static int DemonCost(int slot, int rank) => Core[slot] > 0 ? CoreCost[Core[slot] - 1] : (slot > 6 ? DeepCost : NodeCost)[rank];
-        public static int DemonMana(int[] ranks) => ranks.Sum(v => v > 0 ? 2 + v : 0);
         public static int HeroSkillCost(int j) => SkillCost[j];
         public static int TrainCost(string k, int rank) => Train[k][rank];
         public static int TrainMax(string k) => Train[k].Length;
+
+        // ---------- 정신력과 잠식 ----------
+        // 정신력은 화면에 숫자로 드러내지 않는 내부 능력치다. 플레이어에게는 문장으로만 암시한다
+        static readonly int[] DemonBase = { 8, 9, 8, 10, 10 }, NodeMind = { 3, 3, 7, 3, 4, 3, 9, 5, 4, 12 };
+        public const int CutPersuade = 3, CutPromise = 3, CutDeceive = 5, LoseCorruption = 3, ForcedLoseCorruption = 6, LoseGain = 2, RecoverPerDay = 1, MaxPerDay = 25;
+        public static int DemonMind(DemonKind d, int[] ranks, int cut = 0)
+        {
+            int m = DemonBase[(int)d]; for (int k = 0; k < ranks.Length && k < NodeCount; k++) m += ranks[k] * NodeMind[k];
+            return Math.Max(0, m - cut);
+        }
+        public static int HeroMind(HeroGrowth w, int candles = 0) =>
+            12 + 2 * candles + 3 * w.Will + 2 * w.Dodge + 2 * w.Parry + 2 * w.React + 3 * w.Dash + 2 * w.Evade + 2 * w.Life + 4 * w.Spirit + 3 * w.Talk;
+        /// <summary>하루가 지날 때 악마가 억지로 말을 걸 확률. gap = 악마의 정신력 - 주인공의 정신력.</summary>
+        public static double CallChance(int gap) => gap > 0 ? Math.Min(.9, .2 + .07 * gap) : 0;
+        /// <summary>계약이 길수록 커지는 배율. 첫날 1배에서 천천히 늘고 2배를 넘지 않는다.</summary>
+        public static double Bond(int days) => 1 + (Math.Max(1, days) - 1.0) / (Math.Max(1, days) + 9);
+        /// <summary>던전에 한 번 다녀올 때 변하는 잠식.</summary>
+        public static int Erode(int gap, int days, int ease = 0) =>
+            gap > 0 ? Math.Max(1, Math.Min(MaxPerDay, (int)Math.Floor(gap * Bond(days) + .5)) - ease) : -Math.Min(5, (int)Math.Ceiling(-gap / 4.0));
     }
 }
