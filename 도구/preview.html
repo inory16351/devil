@@ -1,0 +1,36 @@
+<canvas id=c></canvas><script>
+const FS=`precision highp float;varying vec2 v;uniform sampler2D t;uniform vec2 r;uniform vec2 lamp;uniform float on;uniform float fl;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+float fbm(vec2 p){float s=0.,a=.5;for(int i=0;i<4;i++){s+=a*n(p);p*=2.03;a*=.5;}return s;}
+float A(vec2 u){return texture2D(t,u).a;}
+void main(){vec2 px=v*r;vec4 o=texture2D(t,v);if(on<.5){gl_FragColor=vec4(mix(vec3(.51),o.rgb,o.a),1.);return;}
+ vec2 w=(vec2(n(px*.045),n(px*.045+9.))-.5)*5.;vec2 u=v+w/r;vec4 c=texture2D(t,u);
+ vec3 bg=vec3(.13,.12,.12)*(.8+.35*fbm(px*.02));
+ float d=distance(px,lamp);float L=smoothstep(520.+330.*fl,30.,d)*(1.+.25*fl);
+ bg+=vec3(.42,.27,.12)*pow(L,2.2);
+ vec2 dir=normalize(px-lamp);
+ float sh=texture2D(t,v-dir*vec2(1.,1.)*9./r).a;bg*=1.-.45*sh;
+ float fib=fbm(vec2(px.x*.05,px.y*.35))*.5+fbm(px*.3)*.5;
+ vec3 col=c.rgb*(.86+.28*fib);
+ float e=0.;float e2=0.;for(int i=0;i<8;i++){float a=float(i)*.7854;vec2 q=vec2(cos(a),sin(a));e+=1.-A(u+q*2.2/r);vec4 m=texture2D(t,u+q*2.5/r);e2+=step(.10,distance(m.rgb,c.rgb))*m.a;}
+ float rim=0.;float lit=A(u-dir*0./r)-A(u-dir*7./r);rim=clamp(lit,0.,1.);
+ float form=smoothstep(0.,1.,L)*.95+.30;
+ float lum=form-.18*fbm(px*.012);
+ float hat=sin((px.x+px.y*.8)*.62+n(px*.03)*9.);float hat2=sin((px.x-px.y*1.2)*.55+n(px*.03+5.)*9.);
+ float ink=smoothstep(.45,.9,hat)*smoothstep(.72,.42,lum)*.45+smoothstep(.55,.95,hat2)*smoothstep(.52,.3,lum)*.45;
+ ink*=.25+1.1*n(px*.06)*n(px*.13+3.);
+ float skin=smoothstep(.16,.04,distance(c.rgb,vec3(.98,.90,.82)));ink*=1.-.8*skin;
+ vec3 light=mix(vec3(.50,.51,.60),vec3(1.18,1.0,.78),clamp(form,0.,1.));
+ col*=light;col*=1.-ink*.75;
+ col=mix(col,col*.35,clamp(e2/8.,0.,1.)*.55*(.5+n(px*.09)));
+ col=mix(col,vec3(.06,.05,.05),smoothstep(.1,.7,e/8.)*.85*(.45+.8*n(px*.08)));
+ col+=vec3(.55,.34,.13)*rim*L*.8;
+ if(distance(c.rgb,vec3(1.,.906,.56))<.08)col=vec3(1.25,.95,.5)*(1.-.25*fib);
+ vec3 f=mix(bg,col,c.a);f*=.97+.06*h(px);gl_FragColor=vec4(f,1.);}`;
+async function draw(src,lx,ly,on){const im=new Image();im.src=src;await im.decode();c.width=im.width;c.height=im.height;const g=c.getContext('webgl',{preserveDrawingBuffer:true});if(window.old)g.deleteProgram(window.old);
+const p=g.createProgram();for(const[ty,s]of[[g.VERTEX_SHADER,'attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0,1);}'],[g.FRAGMENT_SHADER,FS]]){const x=g.createShader(ty);g.shaderSource(x,s);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS))throw g.getShaderInfoLog(x);g.attachShader(p,x)}
+g.linkProgram(p);window.old=p;g.useProgram(p);g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0);
+g.bindTexture(g.TEXTURE_2D,g.createTexture());g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,im);for(const k of[g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(g.TEXTURE_2D,k,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);
+const U=n=>g.getUniformLocation(p,n);g.uniform2f(U('r'),im.width,im.height);g.uniform2f(U('lamp'),lx,ly);g.uniform1f(U('on'),on);g.uniform1f(U('fl'),window.flame||0);g.viewport(0,0,im.width,im.height);g.drawArrays(g.TRIANGLES,0,3);return c.toDataURL()}
+</script>

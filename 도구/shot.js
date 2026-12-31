@@ -1,0 +1,2 @@
+const {chromium}=require('playwright'),fs=require('fs');(async()=>{const[,,inp,out,lx,ly,x,w]=process.argv;const b=await chromium.launch({args:['--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist']});const p=await b.newPage();await p.setContent(fs.readFileSync(__dirname+'/preview.html','utf8'));
+const s='data:image/png;base64,'+fs.readFileSync(inp).toString('base64');const d=await p.evaluate(([s,a,b])=>draw(s,a,b,1),[s,+lx,+ly]);fs.writeFileSync(out,Buffer.from(d.split(',')[1],'base64'));await b.close()})()
