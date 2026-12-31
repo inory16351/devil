@@ -10,6 +10,10 @@ def uri(p,m,cut=True,key=False,box=None):
     if cut and im.mode=='RGBA': im=im.crop(im.getbbox())
     im.thumbnail(m); b=io.BytesIO(); im.save(b,'WEBP',quality=84); return 'data:image/webp;base64,'+base64.b64encode(b.getvalue()).decode()
 SL=json.load(open('그림_목록.json')); I={k:uri(R+f'악마/{k}/정면.png',(520,520)) for k in ['허기','탐욕','게으름','원한','외로움']}
+for k in list(I):   # 진화 그림: 이미지/악마/<이름>/진화_1~3.png
+    for s in '123':
+        p=R+f'악마/{k}/진화_{s}.png'
+        if os.path.exists(p): I[f'진화_{k}_{s}']=uri(p,(560,560))
 I['주인공']=uri(R+'주인공_부위/사선_원본/앞왼쪽_통그림.png',(700,700),key=True)
 P={k:uri(R+f'화면/{k}.png',tuple(map(int,v[0].split('x'))),False) for k,v in SL.items() if os.path.exists(R+f'화면/{k}.png')}
 j=lambda x:json.dumps(x,ensure_ascii=False).replace('</','<\\/')
@@ -30,6 +34,6 @@ for d,f in dict(FR='앞오른쪽',FL='앞왼쪽',BR='뒤오른쪽',BL='뒤왼쪽
 for s,f in dict(F='앞',B='뒤').items():
     for n,q in dict(body='몸',head='머리',armA='팔1',armB='팔2',earA='귀1',earB='귀2').items(): part(f'rab_{s}_{n}',R+f'악마/허기/사역마/{f}/{q}.png',3)
 rg=open('뼈대.js').read().replace('/*PART*/{}',json.dumps(PT)).replace('/*JOINT*/{}',json.dumps(JT)).replace('/*EJ*/{}',json.dumps(EJ)).replace('/*SHARED*/',shared)
-h=h.replace('/*MAP*/',rg+open('맵.js').read())
+h=h.replace('/*MAP*/',rg+open('유화.js').read()+open('맵.js').read()+open('구속구.js').read().replace('/*SAY*/{}',json.dumps(json.load(open('악마_말.json')),ensure_ascii=False)))
 for k,v in [('IMG',I),('PIC',P),('SLOT',SL),('TALK',open('../../악마_설득_시험.html').read())]: h=h.replace(f'/*{k}*/',j(v),1)
 open('../../게임_화면_시험.html','w').write(h); print(len(h)//1024,'KB','그림',len(P),'/',len(SL))

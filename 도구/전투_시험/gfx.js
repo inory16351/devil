@@ -12,32 +12,40 @@ const FSV='layout(location=0)in vec2 a;out vec2 v;void main(){v=a*.5+.5;gl_Posit
 const VS2=`layout(location=0)in vec4 a;out vec2 v;void main(){v=a.zw;gl_Position=vec4(a.x/640.-1.,1.-a.y/360.,0,1);}`;
 // ds: x=사라진 정도 y=무늬 z=빛나는 몸의 세기(PG)
 const DS=`uniform vec4 ds;float burn(vec2 v,out float e){if(ds.x<=0.){e=0.;return 1.;}float q=fbm(v*7.+ds.y)*1.15;e=smoothstep(ds.x+.13,ds.x+.01,q)*step(ds.x,q);return smoothstep(ds.x-.01,ds.x+.02,q);}`;
-const PM=prog(VS2,`in vec2 v;uniform float cy;uniform sampler2D t;uniform vec4 tint;uniform vec4 lit;layout(location=0)out vec4 o;layout(location=1)out vec4 d;
+const PM=prog(VS2,`in vec2 v;uniform float cy;uniform sampler2D t;uniform vec4 tint;uniform vec4 lit;layout(location=0)out vec4 o;layout(location=1)out vec4 d;layout(location=2)out vec4 m;uniform vec2 pri;
 ${NOISE}${DS}
-void main(){if(cy>0.&&720.-gl_FragCoord.y/${SS.toFixed(2)}>cy+3.*sin(gl_FragCoord.x*.11)+2.*sin(gl_FragCoord.x*.23))discard;vec4 c=texture(t,v);float e,k=burn(v,e);c.a*=k;c.rgb*=1.-.8*e;o=vec4(mix(c.rgb,tint.rgb,tint.a)*c.a,c.a);d=vec4(lit.rgb*c.a,c.a);}`);
+void main(){if(cy>0.&&720.-gl_FragCoord.y/${SS.toFixed(2)}>cy+3.*sin(gl_FragCoord.x*.11)+2.*sin(gl_FragCoord.x*.23))discard;vec4 c=texture(t,v);float e,k=burn(v,e);c.a*=k;c.rgb*=1.-.8*e;o=vec4(mix(c.rgb,tint.rgb,tint.a)*c.a,c.a);d=vec4(lit.rgb*c.a,c.a);m=vec4(pri*c.a,0.,c.a);}`);
 const PG=prog(VS2,`in vec2 v;uniform sampler2D t;uniform vec4 col;out vec4 o;
 ${NOISE}${DS}
 void main(){float e,k=burn(v,e);o=col*texture(t,v).a*k*(ds.z+e*3.2);}`);
-const PL=prog(FSV,`in vec2 v;out vec4 o;uniform sampler2D tC,tD,tS;uniform vec4 cam;uniform vec2 off;uniform vec4 L[8];uniform vec3 LC[8];uniform int nL;uniform float des,imp,time,snow;uniform vec3 gA,gB,skA,skB;uniform sampler2D l0,l1,l2,l3;uniform vec3 lp[4];uniform float fa;
+const PL=prog(FSV,`in vec2 v;out vec4 o;uniform sampler2D tC,tD,tS;uniform vec4 cam;uniform vec2 off;uniform vec4 L[8];uniform vec3 LC[8];uniform int nL;uniform float des,imp,time,snow,sd;uniform int rg;uniform vec2 hp;uniform vec3 gA,gB,skA,skB;uniform sampler2D l0,l1,l2,l3;uniform vec3 lp[4];uniform float fa;
 vec4 LY(sampler2D t,vec2 px,vec3 p,vec2 s){vec2 u=vec2((px.x-640.)/p.z+p.x,(px.y-p.y)/p.z+s.y)/s;vec4 c=texture(t,u);return c*step(0.,u.y)*step(u.y,1.);}
 ${NOISE}
 vec4 C(vec2 u){vec4 c=texture(tC,u);return vec4(c.rgb/max(c.a,.001),c.a);}
 void main(){vec2 r=vec2(1280.,720.),px=vec2(v.x,1.-v.y)*r;
  vec2 q=(px-off-vec2(640.,${CY}.))/cam.z;float b=-q.y/${D}.;float dz=b*${D}./max(.05,${ST}-b*${CT});float dx=q.x/${D}.*(${D}.+dz*${CT});vec2 w=vec2(dx,dz)+cam.xy;
  // 바닥: 깨진 돌판, 흙, 마른 풀
- vec2 sl=w/vec2(118.,96.);sl.x+=.5*mod(floor(sl.y),2.)+.12*n(w*.01);vec2 id=floor(sl),f=fract(sl);float wob=.05*n(w*.07);float edge=min(min(f.x,1.-f.x)*1.2,min(f.y,1.-f.y))-wob;
- float dirt=smoothstep(.42,.60,fbm(w*.0052+3.)+.28*smoothstep(620.,1250.,length(w*vec2(1.,1.35))));
- vec3 stone=mix(vec3(.26,.24,.25),vec3(.33,.30,.29),h(id+3.))*(.82+.3*fbm(w*.03));stone*=mix(.42,1.,smoothstep(.0,.035,edge));
- float crack=smoothstep(.018,.0,abs(n(w*.028+id*3.)-.5))*step(.55,h(id));stone*=1.-.5*crack;
- vec3 soil=mix(vec3(.17,.135,.12),vec3(.27,.21,.16),fbm(w*.018));soil*=.85+.35*n(w*vec2(.25,.09));stone*=gA;soil*=gB;vec3 gr=mix(stone,soil,dirt);if(snow>0.){float sn=smoothstep(.30,.52,fbm(w*.011+11.)+.10*n(w*.09)+.12*smoothstep(.12,.0,edge));gr=mix(gr,vec3(.29,.335,.42)*(.8+.35*n(w*.05))+.10*step(.965,h(floor(w*.55))),sn*snow);}
- float wx=w.x/1560.,ez=1.-pow(min(1.,abs(wx)),4.);float jag=46.*(n(vec2(w.x*.013,3.))-.5)+22.*(n(vec2(w.x*.05,8.))-.5);
+ // 땅은 격자 없이 잡음으로 만든다. sd(씨앗값)가 바뀌면 모양과 무늬가 모두 달라진다. 무늬: 안식 눈결, 심판 갈라진 판, 수명 실 가닥, 기록 번진 잉크
+ float len=length(w*vec2(1.,1.35));vec2 s0=w+sd*vec2(311.,173.),wr=s0+150.*(vec2(fbm(s0*.0034),fbm(s0*.0034+7.))-.5);float a1=fbm(wr*.0042),mk=smoothstep(.40,.56,fbm(s0*.0026+20.));
+ float dirt=smoothstep(.50,.60,.62*fbm(s0*.0032+3.)+.40*smoothstep(480.,1200.,len));
+ vec3 stone=mix(vec3(.268,.246,.250),vec3(.318,.292,.286),.5*smoothstep(.36,.42,a1)+.5*smoothstep(.50,.56,a1));
+ if(rg==1){vec2 u=(wr+26.*(vec2(n(s0*.02),n(s0*.02+5.))-.5))/210.,id=floor(u),f=fract(u);float d1=9.,d2=9.,hc=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 c=vec2(x,y),k=c+vec2(h(id+c),h(id+c+31.7))-f;float d=length(k);if(d<d1){d2=d1;d1=d;hc=h(id+c+9.);}else d2=min(d2,d);}
+  stone*=1.+.10*(hc-.5)*mk;stone*=1.-.46*smoothstep(.050,.012,d2-d1)*mk*(.45+.55*smoothstep(.35,.6,n(s0*.014)));}
+ if(rg==2){float c=fbm(wr*.0021)*15.,l=abs(fract(c)-.5);stone*=1.-.26*smoothstep(.10,.03,l)*mk*smoothstep(.30,.55,n(s0*.008+3.));stone*=1.+.05*(h(vec2(floor(c-.5),3.))-.5);}
+ if(rg==3){float k=fbm(wr*.0050+31.),r2=smoothstep(.585,.60,k);stone*=1.-.40*r2-.12*smoothstep(.55,.585,k)*(1.-r2);}
+ vec3 soil=mix(vec3(.205,.163,.137),vec3(.235,.185,.15),smoothstep(.36,.54,fbm(s0*.006)));stone*=gA;soil*=gB;vec3 gr=mix(stone,soil,dirt);
+ if(snow>0.){float sn=smoothstep(.16,.34,fbm(s0*.007+11.)),rd=fbm(wr*vec2(.0022,.0062));gr=mix(gr,vec3(.29,.335,.42)*(.93+.05*smoothstep(.40,.46,rd)+.06*smoothstep(.54,.58,rd)),sn*snow);}
+ float wx=w.x/1560.,ez=1.-pow(min(1.,abs(wx)),4.);float jag=120.*(n(vec2(w.x*.0035+sd*7.,1.))-.5)*smoothstep(1500.,900.,abs(w.x))+46.*(n(vec2(w.x*.013,3.+sd))-.5)+22.*(n(vec2(w.x*.05,8.))-.5);
  float back=775.*sqrt(sqrt(max(0.,ez)))+jag,fr0=-690.*sqrt(sqrt(max(0.,ez)))-jag;
  float land=(b>=0.70)?0.:smoothstep(back+3.,back-3.,w.y)*smoothstep(fr0-3.,fr0+3.,w.y);
  float lip=smoothstep(34.,0.,min(back-w.y,w.y-fr0));gr*=1.-.45*lip;gr+=.05*smoothstep(9.,0.,back-w.y);
  float fall=smoothstep(900.,1500.,length(w*vec2(1.,1.5)));gr=mix(gr,vec3(.10,.09,.11),fall*.6);
- vec3 li=vec3(.46,.46,.62);for(int i=0;i<nL;i++){float d=distance(w,L[i].xy);li+=LC[i]*L[i].w*pow(max(0.,1.-d/L[i].z),1.7);}
- float lum=dot(li,vec3(.33));float sh=texture(tS,v).r;li*=1.-.62*sh;float hat=smoothstep(.5,.95,sin((w.x+w.y*1.3)*.33+n(w*.02)*8.))*smoothstep(.75,.35,lum);gr*=1.-.22*hat;
- vec3 bg=gr*li;
+ vec3 li=vec3(.70,.72,.92);for(int i=0;i<nL;i++){float d=distance(w,L[i].xy);li+=LC[i]*L[i].w*pow(max(0.,1.-d/L[i].z),1.7);}
+ float lum=dot(li,vec3(.33));vec2 sh=texture(tS,v).rg;li*=1.-.46*smoothstep(.12,.5,sh.r);float hat=smoothstep(.5,.95,sin((w.x+w.y*1.3)*.33+n(w*.02)*8.))*smoothstep(.75,.35,lum);gr*=1.-.0*hat;gr=mix(vec3(dot(gr,vec3(.3,.59,.11))),gr,.86);
+ vec3 bg=gr*li;{vec2 dv=(v-hp)*r*vec2(1.,1.5);float ds=length(dv),an=atan(dv.y,dv.x),dry=smoothstep(88.,190.,ds/cam.z);
+  // 끝으로 갈수록 물감이 마른 붓처럼 갈라지고, 몇 가닥은 형태 밖까지 끌린다
+  float ha=n(vec2(an*26.,ds*.012+3.))*.62+n(vec2(an*61.,ds*.030))*.38;float g2=sh.g;vec2 bk=normalize(dv+.001)*vec2(1.,.667)/r;for(int i=1;i<4;i++)g2=max(g2,texture(tS,v-bk*float(i)*6.*cam.z).g*step(.60+.05*float(i),ha)*dry);
+  float ink=smoothstep(.30,.62,g2)*smoothstep(dry*.58-.05,dry*.58+.05,ha);bg=mix(bg,vec3(.018,.010,.022),.90*ink);}   // 악마의 그림자는 따로 받아 또렷하게 칠한다
  // 멀수록 공기 색이 섞인다
  bg=mix(bg,skB*.42,.55*smoothstep(120.,1050.,dz));
  if(land<1.){float hy=lp[2].y;vec3 sk=mix(skB,skA,smoothstep(hy,hy-330.,px.y));sk+=skB*.35*fbm(vec2(px.x*.004+cam.x*.0002+time*.0004,px.y*.012))*smoothstep(hy-260.,hy,px.y);
@@ -52,13 +60,19 @@ void main(){vec2 r=vec2(1280.,720.),px=vec2(v.x,1.-v.y)*r;
  // 종이 캐릭터
  vec2 u=v+(vec2(n(px*.05),n(px*.05+9.))-.5)*2.4/r;vec4 c=C(u);vec4 dt=texture(tD,u);dt.rgb/=max(dt.a,.001);float Lm=dt.r*2.,side=dt.g*2.-1.,key=step(.5,dt.b),front=(dt.b-.5*key)*2.05;
  float e=0.,e2=0.;for(int i=0;i<8;i++){float a=float(i)*.7854;vec4 m=C(u+vec2(cos(a),sin(a))*1.25/r);e+=1.-m.a;e2+=step(.09,distance(m.rgb,c.rgb))*m.a;}
- float rim=clamp(c.a-C(u+vec2(side*3.2,1.8)/r).a,0.,1.);float fib=.86+.28*fbm(vec2(px.x*.06,px.y*.4));
+ float rim=clamp(c.a-C(u+vec2(side*3.2,1.8)/r).a,0.,1.);float fib=1.;
  vec3 col=c.rgb*fib;float form=Lm*mix(.55,1.,front);float ink=(smoothstep(.45,.9,sin((px.x+px.y*.8)*1.05+n(px*.04)*8.))*.4+smoothstep(.6,.95,sin((px.x-px.y*1.2)*.95+n(px*.04+5.)*8.))*.3)*smoothstep(.62,.2,form);
- ink*=1.-.85*smoothstep(.18,.05,distance(c.rgb,vec3(.98,.90,.82)));col*=mix(vec3(.60,.61,.78),vec3(1.2,1.03,.82),clamp(form,0.,1.15));col*=1.-ink*.7;
- col=mix(col,col*.38,clamp(e2/8.,0.,1.)*.5);col=mix(col,vec3(.05,.04,.05),smoothstep(.15,.7,e/8.)*.75);col+=vec3(.95,.62,.28)*rim*Lm*.30*smoothstep(.0,.25,dot(c.rgb,vec3(.33))+.1);
+ ink*=1.-.85*smoothstep(.18,.05,distance(c.rgb,vec3(.98,.90,.82)));col*=mix(vec3(.60,.61,.78),vec3(1.2,1.03,.82),clamp(form,0.,1.15));col*=(1.-ink*.10)*mix(.80,1.06,key);
+ col=mix(col,col*.38,clamp(e2/8.,0.,1.)*.5);col=mix(col,vec3(.05,.04,.05),smoothstep(.15,.7,e/8.)*mix(.35,.6,key));col+=vec3(.95,.62,.28)*rim*Lm*.30*smoothstep(.0,.25,dot(c.rgb,vec3(.33))+.1);
  if(distance(c.rgb,vec3(1.,.894,.549))<.09)col=vec3(1.7,1.2,.55);
  vec3 f3=mix(bg,col,c.a);float g1=dot(f3,vec3(.3,.55,.15));f3=mix(f3,g1*vec3(.55,.80,1.25),des*(1.-.55*c.a));
  f3=mix(f3,mix(vec3(.015,.01,.02),c.rgb*vec3(1.1,.75,.4)*.55,c.a),imp);{vec4 q=LY(l3,px,lp[3],vec2(2048.,210.));f3*=1.-q.a*fa;}o=vec4(f3,c.a*mix(.35,1.,key));}`);
+// 유화 강도표: 물체마다 정해 둔 [붓의 세밀함, 붓 자국의 세기]를 모은다. 바닥은 싸우는 자리에서 잔잔하고 밖으로 갈수록 거칠어진다
+const POM=prog(FSV,`in vec2 v;out vec4 o;uniform sampler2D tM,tL,tS,tG;uniform vec4 cam;uniform vec2 off;
+void main(){vec2 q=(vec2(v.x,1.-v.y)*vec2(1280.,720.)-off-vec2(640.,${CY}.))/cam.z;float b=-q.y/${D}.,dz=b*${D}./max(.05,${ST}-b*${CT});vec2 w=vec2(q.x/${D}.*(${D}.+dz*${CT}),dz)+cam.xy;
+ float e=b>=.70?1.:smoothstep(520.,1180.,length(w*vec2(1.,1.4)));vec4 m=texture(tM,v);vec2 p=m.rg+vec2(mix(.32,0.,e),mix(.30,1.,e))*(1.-m.a);
+ p=mix(p,vec2(.93,.05),smoothstep(.3,.6,texture(tS,v).g)*(1.-m.a));vec3 c=texture(tL,v).rgb,f=texture(tG,v).rgb;
+ p=mix(p,vec2(.92,.08),smoothstep(.20,.42,c.r-max(c.g,c.b))*(1.-e)*(1.-m.a));p=mix(p,vec2(.85,.15),smoothstep(.15,.6,max(f.r,max(f.g,f.b))));o=vec4(p,0.,1.);}`);
 // 빛 이펙트: 더하기 합성
 const PF=prog(`layout(location=0)in vec2 p;layout(location=1)in vec2 q;layout(location=2)in vec4 c;layout(location=3)in vec4 m;out vec2 v;out vec4 k;out vec4 z;void main(){v=q;k=c;z=m;gl_Position=vec4(p.x/640.-1.,1.-p.y/360.,0,1);}`,`in vec2 v;in vec4 k,z;out vec4 o;uniform float time;uniform sampler2D tx;
 ${NOISE}
@@ -131,10 +145,62 @@ void main(){int T=int(z.x+.5),S=int(z.w+.5);float t=z.y,sd=z.z;vec2 u=gl_FragCoo
  if(T==1){float r=length(v);vec2 q=v/max(r,.001);float w=n(q*2.2+sd+vec2(0.,time*.03))*.55+n(q*5.+sd-vec2(time*.05,0.))*.30+n(v*7.+vec2(sd,-time*.06))*.15;float sp=pow(n(q*7.+sd+vec2(time*.02,-time*.03)),3.);float R=t*(.42+.38*w+.62*sp);float a=smoothstep(R,R*.55,r)*k.a;a*=smoothstep(-.02,.25,a+.5*fbm(v*6.+vec2(sd,-time*.05))-.12);float rim=smoothstep(R*.55,R*.95,r)*a;float vein=pow(max(0.,1.-abs(fbm(v*3.2+vec2(sd,-time*.035))-.42)*9.),3.);o=vec4((vec3(.010,.007,.015)+k.rgb*(rim*.10+vein*.16*z.w))*a,a*.97)*hm;return;}
  // 금화와 촛농 방울
  {float r=length(v);if(r>1.)discard;float e=smoothstep(.72,.9,r);vec3 c=k.rgb*mix(1.,.45,e)*(.7+.5*step(v.y+v.x*.4,.1));o=vec4(c,1.)*k.a;}}`);
+// 악마의 형상. 그림은 화면에 나오지 않는다. 연기가 모일 자리(투명도)와 빛이 새어 나올 자리(밝은 부분)를 알려 주는 틀로만 쓰고, 보이는 것은 전부 여기서 만든다.
+// p: x=나타난 정도 y=흩어진 정도 z=번짐 w=씨앗
+const PX=prog(`layout(location=0)in vec4 a;out vec2 v;void main(){v=a.zw;gl_Position=vec4(a.x/640.-1.,1.-a.y/360.,0,1);}`,`in vec2 v;out vec4 o;uniform sampler2D t,tC,tD;uniform vec4 p;uniform vec3 c,hero;uniform vec2 res;uniform vec4 ey;uniform float time,asp;
+${NOISE}
+float A(vec2 u){vec2 b=step(vec2(0.),u)*step(u,vec2(1.));return texture(t,clamp(u,0.,1.)).a*b.x*b.y;}
+float rg(vec2 q){return pow(max(0.,1.-abs(fbm(q)-.47)*7.),2.);}
+void main(){float T=time*.05,sd=p.w,loose=.022+.11*p.y+.07*(1.-p.x);
+ // 연기는 꼬리 쪽으로 흘러간다. 머리는 또렷하고 뒤로 갈수록 풀린다
+ vec2 w=vec2(fbm(vec2(v.x*4.+T*1.6+sd,v.y*5.)),fbm(vec2(v.x*4.+T*1.3,v.y*5.+sd+7.)))-.47;vec2 u=v+w*loose*(2.-1.1*v.x);
+ float d=A(u)*.28;for(int i=0;i<8;i++){float a=float(i)*.785+.3;d+=A(u+vec2(cos(a)*.016,sin(a)*.030)*(i%2==0?1.:1.9))*.09;}
+ float str=n(vec2(sd,v.y*38.))*.6+.4*n(vec2(sd+9.,v.y*13.)),tr=0.;for(int i=1;i<=9;i++){float q=float(i)/9.;tr=max(tr,A(u+vec2(q*(p.z*1.5+.015)*(.35+str),0.))*(1.-q)*(.25+.95*str));}
+ float e=fbm(vec2(v.x*7.+T*2.2,v.y*11.+sd))*.65+n(vec2(v.x*9.+T*3.,v.y*34.+sd))*.35;
+ float grow=smoothstep(0.,.35,e*.5+p.x*1.7-.55-(v.x-.35)*.9*(1.-p.x))*smoothstep(0.,.35,e*.5+v.x*.75-p.y*1.5+.12)*smoothstep(.03,.20,v.x-.16*(e-.4))*smoothstep(.0,.05,v.y)*smoothstep(1.,.96,v.x);
+ float D=(max(d,tr*.75)-(e-.42)*(.55+.9*p.y))*grow,m=smoothstep(.16,.62,D);
+ // 가장자리에서 타는 빛. 끊어졌다 이어지며 위로 핥는다
+ float lick=smoothstep(.34,.66,fbm(vec2(v.x*9.+T*2.,v.y*8.+T*1.2+sd))),edge=exp(-pow((D-.30)*8.5,2.))*lick;
+ // 눈, 이빨, 발톱처럼 밝은 자리는 색이 아니라 빛줄기로 바뀐다
+ float f=0.;for(int i=0;i<5;i++){vec2 q=u+vec2(float(i)*.011*(.5+p.z*3.),0.);vec4 s=texture(t,clamp(q,0.,1.));f+=smoothstep(.40,.72,dot(s.rgb,vec3(.42,.48,.10)))*s.a*(1.-float(i)*.17);}f=f/3.3*grow;
+ float fil=rg(vec2(v.x*5.+T*2.4,v.y*24.+sd)),vein=rg(vec2(v.x*4.+T,v.y*6.+sd))*m*(1.-f);
+ vec3 hot=mix(c,vec3(1.,.95,.88),.62);
+ vec3 glow=c*(edge*.95*mix(.35,1.,v.x)+f*(.45+.6*fil)+vein*.07+tr*(1.-d)*fil*.22*grow)+hot*(f*f*(.35+.95*fil)+edge*lick*.20*v.x);
+ // 눈빛: 달려온 쪽으로 꼬리를 끈다. 발톱: 네 가닥이 휘어지며 허공을 긁는다
+ vec2 q=(v-ey.xy)*vec2(asp,1.);float on=grow*(1.-p.y);float tl=.10+p.z*1.6,bk=smoothstep(-tl,0.,q.x)*step(q.x,.012);
+ glow+=(hot*2.6*exp(-dot(q*vec2(34.,62.),q*vec2(34.,62.)))+c*1.1*exp(-dot(q*15.,q*15.))+(c*1.3+hot*.7)*exp(-pow(q.y*70.,2.))*bk*bk)*smoothstep(.15,.6,p.x)*(1.-p.y);
+ q=(v-ey.zw)*vec2(asp,1.);float cl=.12+p.z*3.2;for(int i=0;i<4;i++){float fi=float(i),x=-q.x-.03*fi,y=q.y+.10-fi*.062+x*x*(.35+.12*fi)*sign(.6-ey.w)-.012*sin(x*9.+sd+fi);float b=smoothstep(cl*(1.-.13*fi),0.,x)*smoothstep(-.03,.02,x);glow+=(c*1.2+hot*b*b*1.5)*b*smoothstep(.013*b+.003,.002*b,abs(y))*smoothstep(.25,.7,p.x)*(1.-p.y);}
+ glow*=1.-.65*p.y*p.y;
+ vec2 g=gl_FragCoord.xy/res;vec4 Dp=texture(tD,g);float key=texture(tC,g).a*step(.5,Dp.b/max(Dp.a,.001));vec2 hq=(vec2(g.x,1.-g.y)*vec2(1280.,720.)-hero.xy)/hero.z;float hm=1.-.88*key*smoothstep(1.,.8,length(hq*vec2(1.5,1.)));
+ o=vec4(vec3(.012,.008,.017)*m+c*.018*m*e+glow,m*.94)*hm;}`);
+// 공격 예고: 바닥에 붉은 물감을 붓으로 칠한다. m: x=모양(0 원, 1 줄, 2 남은 체력) y=차오른 정도 z=씨앗 w=길이 비율. k.a=남은 정도(마르며 털 사이부터 벗겨진다)
+const PT=prog(`layout(location=0)in vec2 p;layout(location=1)in vec2 q;layout(location=2)in vec4 c;layout(location=3)in vec4 m;out vec2 v;out vec4 k;out vec4 z;void main(){v=q;k=c;z=m;gl_Position=vec4(p.x/640.-1.,1.-p.y/360.,0,1);}`,`in vec2 v;in vec4 k,z;out vec4 o;uniform sampler2D tC;uniform vec2 res;
+${NOISE}
+// 붓질 하나. x=지나온 길이 y=붓 너비 안의 자리(-1~1) L=끝 위치. 돌려주는 값: 물감의 두께(0이면 빈 곳)
+float br(float x,float y,float L,float s,float hf){float hair=n(vec2(y*hf+s*3.,x*.45+s))*.66+n(vec2(y*hf*2.3+s,x*.9))*.34;float w=1.-.10*n(vec2(x*1.7,s))-.16*n(vec2(x*5.+9.,s+sign(y)*3.));float ed=smoothstep(w,w-.16,abs(y)+.10*(hair-.5));
+ float tip=smoothstep(0.,.22,L-x-.55*(hair-.35)*(1.-y*y*.4));float dry=smoothstep(.0,.30,hair-.30*smoothstep(1.2,5.5,x)+.06);return ed*tip*dry*(.55+.75*hair)*smoothstep(-.12,.05,x+.1*hair);}
+float h2_(vec2 p){return h(p);}
+void main(){int S=int(z.x+.5);float t=z.y,sd=z.z,h=0.,wash=0.,edge=0.;
+ if(S==0){float r=length(v);if(r>1.16)discard;float a=atan(v.y,v.x)/6.2832+.5,q=fract(a+sd*.13);
+  // 테두리는 한 번에 둥글게 두르고, 끝이 처음을 살짝 지나 겹친다
+  float R=.90+.045*sin(q*6.2832+sd)+.05*(n(vec2(q*7.,sd))-.5),bw=.075+.075*n(vec2(q*5.+3.,sd)),ln=smoothstep(0.,.20,t)*6.6;for(int i=0;i<2;i++){float x=(q+float(i))*6.2832;edge=max(edge,br(x*.9,(r-R+.07*float(i))/bw,ln*.9,sd,2.5));}
+  // 안쪽은 지그재그로 메운다. 마지막 줄이 끝나는 순간이 맞는 순간이다
+  float c=cos(sd*2.4),s=sin(sd*2.4);vec2 p=vec2(v.x*c+v.y*s,v.y*c-v.x*s);float N=6.,T=clamp((t-.10)/.86,0.,1.)*N,m=(p.y+.95)/1.9*N;
+  for(int i=-1;i<=1;i++){float j=floor(m)+float(i);if(j<0.||j>=N)continue;float yc=(j+.5)/N*1.9-.95,W=sqrt(max(.02,.90-yc*yc)),dr=mod(j,2.)<.5?1.:-1.,x=(p.x*dr+W),y=(m-j-.5)*1.62+.16*sin(p.x*3.+j*2.+sd);h=max(h,br(x*1.6,y,clamp(T-j,0.,1.)*(2.*W+.35)*1.6,sd+j*1.7,5.));}
+  h*=smoothstep(.99,.90,r);wash=.34*smoothstep(1.,.93,r)*(.55+.6*n(vec2(p.x*3.,p.y*9.)))*smoothstep(0.,.10,t);
+  vec2 g=v*9.+sd,id=floor(g);float d=length(fract(g)-.5-.3*(vec2(h2_(id),h2_(id+7.))-.5));edge=max(edge,step(.80,h2_(id+3.))*smoothstep(.20,.12,d)*step(.96,r)*step(q*.2,t)*.8);}
+ else if(S==1){float x=(v.x*.5+.5)*z.w,L=z.w;for(int i=0;i<2;i++){float f=float(i)*2.-1.,y=(v.y-f*.40+.05*sin(x*1.3+sd+f))/.58;h=max(h,br(x*.55,y,clamp(t*1.06-.05*abs(f)-.02*f,0.,1.)*(L*.55+.25),sd+f*2.3,4.));}
+  for(int i=0;i<2;i++){float f=float(i)*2.-1.;edge=max(edge,br(x*.5,(v.y-f*(.86+.03*sin(x*2.+sd)))/.10,smoothstep(0.,.22,t)*(L*.5+.2),sd+f+5.,2.));}
+  float e=smoothstep(0.,.10,x)*smoothstep(L,L-.18,x);h*=e*smoothstep(.98,.90,abs(v.y));edge*=e;wash=.34*step(abs(v.y),.9)*e*(.55+.6*n(vec2(x*1.5,v.y*6.)))*smoothstep(0.,.10,t);}
+ else{float r=length(v),a=fract(atan(v.y,v.x)/6.2832+.75);edge=br(a*5.6,(r-.90)/.085,t*5.6+.15,sd,2.)*step(r,1.1);wash=.22*smoothstep(.07,.03,abs(r-.90));}
+ float m=max(h,edge),keep=smoothstep(1.-k.a,1.-k.a+.25,m*.75+.12),a=max(smoothstep(.02,.22,m)*.95,wash)*mix(keep,1.,step(.995,k.a));
+ float hot=S==2?0.:smoothstep(.84,1.,t);
+ vec3 col=k.rgb*mix(.34,1.,smoothstep(.15,1.05,m))*(1.+.35*edge);col=mix(col,vec3(1.30,.42,.20)*(.35+.85*m*m),hot*.7);
+ a*=1.-.96*texture(tC,gl_FragCoord.xy/res).a;o=vec4(col*a,a);}`);
 // ---------- 그리는 판 ----------
 const tex=(w,h,f)=>{const t=g.createTexture();g.bindTexture(g.TEXTURE_2D,t);if(f)g.texImage2D(g.TEXTURE_2D,0,g.RGBA16F,w,h,0,g.RGBA,g.HALF_FLOAT,null);else g.texImage2D(g.TEXTURE_2D,0,g.RGBA,w,h,0,g.RGBA,g.UNSIGNED_BYTE,null);for(const k of[g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(g.TEXTURE_2D,k,g.CLAMP_TO_EDGE);for(const k of[g.TEXTURE_MIN_FILTER,g.TEXTURE_MAG_FILTER])g.texParameteri(g.TEXTURE_2D,k,g.LINEAR);return t};
 const fbo=(w,h,n=1,f=0)=>{const F=g.createFramebuffer(),t=[];g.bindFramebuffer(g.FRAMEBUFFER,F);for(let i=0;i<n;i++){t.push(tex(w,h,f));g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0+i,g.TEXTURE_2D,t[i],0)}g.drawBuffers(t.map((_,i)=>g.COLOR_ATTACHMENT0+i));return{F,t,w,h}};
-const hd=HDR?1:0,Fs=fbo(W*SS,H*SS,2),Fsh=fbo(640,360),Fl=fbo(W*SS,H*SS,1,hd),Fg=fbo(W*SS,H*SS,1,hd),B1=fbo(320,180,1,hd),B1b=fbo(320,180,1,hd),B2=fbo(160,90,1,hd),B2b=fbo(160,90,1,hd);
+const hd=HDR?1:0,Fs=fbo(W*SS,H*SS,3),Fsh=fbo(1280,720),Fl=fbo(W*SS,H*SS,1,hd),Fg=fbo(W*SS,H*SS,1,hd),B1=fbo(320,180,1,hd),B1b=fbo(320,180,1,hd),B2=fbo(160,90,1,hd),B2b=fbo(160,90,1,hd);
 const bind=(F,clear=1)=>{g.bindFramebuffer(g.FRAMEBUFFER,F?F.F:null);g.viewport(0,0,F?F.w:W*SS,F?F.h:H*SS);if(clear&&F){g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT)}};
 const vao=[],buf=[];for(let i=0;i<3;i++){vao[i]=g.createVertexArray();buf[i]=g.createBuffer();g.bindVertexArray(vao[i]);g.bindBuffer(g.ARRAY_BUFFER,buf[i]);if(i==0){g.enableVertexAttribArray(0);g.vertexAttribPointer(0,4,g.FLOAT,false,0,0)}if(i==1){g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0)}if(i==2)[[0,2,0],[1,2,8],[2,4,16],[3,4,32]].forEach(([l,n,o])=>{g.enableVertexAttribArray(l);g.vertexAttribPointer(l,n,g.FLOAT,false,48,o)})}
 const quad=()=>{g.bindVertexArray(vao[1]);g.drawArrays(g.TRIANGLES,0,3)};const unit=(p,o)=>{let i=0;for(const k in o){g.activeTexture(g.TEXTURE0+i);g.bindTexture(g.TEXTURE_2D,o[k]);g.uniform1i(p.u(k),i++)}g.activeTexture(g.TEXTURE0)};

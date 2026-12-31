@@ -54,9 +54,30 @@ a,f=cut(I+'소품/묘지_소품_원본.png'); lab,_=nd.label(nd.binary_dilation(
 L.sort(key=lambda t:(t[0][0].start>540,t[0][1].start))
 for n,(s,k) in zip(('grave1','grave2','tree','column','candle','grass','thistle','fence'),L): b=a[s].copy(); b[lab[s]!=k]=0; add(n,Image.fromarray(b,'RGBA'),1.4,400)
 R=lambda p:open(p).read()
-BG={}   # 배경 그림: 이미지/배경/<지역>_<겹>.png
-for i,rn in enumerate(['안식','심판','수명','기록']):
-    for j,ln in enumerate(['먼','가운데','가까운','맨앞']):
-        f=f'{I}배경/{rn}_{ln}.png'
-        if os.path.exists(f): m=Image.open(f).convert('RGBA').resize((2048,512)); b=io.BytesIO(); m.save(b,'WEBP',quality=82); BG[f'{i}_{j}']='data:image/webp;base64,'+base64.b64encode(b.getvalue()).decode()
-h=R('game.html').replace('/*GFX*/',R('gfx.js')+R('layers.js').replace('/*BGI*/{}',json.dumps(BG))+R('fluid.js')).replace('/*GAME*/',R('game.js')).replace('/*IMG*/{}',json.dumps(o)).replace('/*JOINT*/{}',R('joints.json')).replace('/*EJ*/{}',json.dumps(E)); open('../../전투_손맛_시험.html','w').write(h); print(len(h)//1024,'KB')
+def calm(m):   # 노란 부위가 형광처럼 뜨지 않게 채도와 밝기를 누른다
+    a=np.asarray(m).astype(float); r,g,b=a[...,0],a[...,1],a[...,2]; y=np.clip((np.minimum(r,g)-b)/90,0,1)[...,None]*(np.abs(r-g)<70)[...,None]; l=(r*.3+g*.59+b*.11)[...,None]; a[...,:3]=a[...,:3]*(1-y)+(l+(a[...,:3]-l)*.55)*np.array([1.02,.95,.92])*.88*y; return Image.fromarray(a.clip(0,255).astype('uint8'),'RGBA')
+# 공격 형상과 회피 전신 그림. 형상은 뒤로 번질 자리를 왼쪽에 비워 둔다
+for n in ['허기','탐욕','게으름','원한','외로움']:
+    for q in '1234':
+        f=f'{I}악마/{n}/공격_{q}.png'
+        if os.path.exists(f): m=calm(Image.open(f)); w=round(m.width*1.32); b=Image.new('RGBA',(w,m.height+24),(12,9,16,0)); b.paste(m,(w-m.width-12,24)); add(f'st_{["허기","탐욕","게으름","원한","외로움"].index(n)}_{q}',b,1.55,48)
+for d in DN:
+    for q in '12345':
+        f=f'{I}주인공_부위/회피/{DN[d]}_{q}.png'
+        if os.path.exists(f): add(f'ds_{d}_{q}',Image.open(f),1.8)
+# 배경 그림: 이미지/배경/<지역>_<가운데|가까운>.png. 먼 겹은 가운데 겹을 작게 줄여 한 색으로 누른다. 거리만큼 하늘색을 섞고 아래는 안개에 잠근다
+SKY=dict(안식=(.25,.31,.47),심판=(.32,.25,.13),수명=(.29,.10,.10),기록=(.27,.23,.16)); BG={}
+def band(f,far,z,mixv,fog,blur,seed):
+    m=Image.open(f).convert('RGBA'); c=Image.new('RGBA',(2048,512)); w=round(900*z); m=m.resize((w,round(m.height*w/m.width)),Image.LANCZOS); n=round(2048/(w*1.12)); st=2048/n
+    for i in range(n):
+        q=m.transpose(Image.FLIP_LEFT_RIGHT) if (i+seed)%2 else m; x=round(i*st+(st-w)/2+((i*37+seed*19)%41-20)); y=512-m.height+(i*53+seed*29)%26
+        for o in(-2048,0,2048): c.alpha_composite(q,(max(0,x+o),max(0,y)),(max(0,-x-o),max(0,-y))) if -w<x+o<2048 else None
+    a=np.asarray(c).astype(float); far=np.array(far)*255; lu=a[...,:3]@[.3,.59,.11]; a[...,:3]=lu[...,None]+(a[...,:3]-lu[...,None])*.45; a[...,:3]=a[...,:3]*(1-mixv)*.85+far*mixv*.62
+    a[-18:,:,3]=np.maximum(a[-18:,:,3],255*np.linspace(0,1,18)[:,None]); g=np.clip((np.arange(512)-262)/250,0,1)[:,None,None]; a[...,:3]=a[...,:3]*(1-g*.9)+far*fog*g*.9
+    if blur: a[...,:3]*=a[...,3:]/255; a=np.dstack([nd.gaussian_filter(a[...,k],blur,mode=('nearest','wrap')) for k in range(4)]); a[...,:3]/=np.maximum(a[...,3:],1)/255
+    return Image.fromarray(a.clip(0,255).astype('uint8'),'RGBA')
+for i,rn in enumerate(SKY):
+    A,B=f'{I}배경/{rn}_가운데.png',f'{I}배경/{rn}_가까운.png'
+    for j,(f,z,mv,fog,bl) in enumerate([(A,.52,.72,.82,2.2),(A,.95,.42,.59,.9),(B,.80,.16,.35,0)]):
+        if os.path.exists(f): b=io.BytesIO(); band(f,SKY[rn],z,mv,fog,bl,j).save(b,'WEBP',quality=82); BG[f'{i}_{j}']='data:image/webp;base64,'+base64.b64encode(b.getvalue()).decode()
+h=R('game.html').replace('/*GFX*/',R('../화면_시험/유화.js')+R('gfx.js')+R('layers.js').replace('/*BGI*/{}',json.dumps(BG))+R('fluid.js')).replace('/*GAME*/',R('game.js')).replace('/*IMG*/{}',json.dumps(o)).replace('/*JOINT*/{}',R('joints.json')).replace('/*EJ*/{}',json.dumps(E)); open('../../전투_손맛_시험.html','w').write(h); print(len(h)//1024,'KB')

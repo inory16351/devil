@@ -1,7 +1,7 @@
 
 // ---------- 배경 겹 ----------
 // 땅끝 너머에 먼 것부터 세 겹, 화면 맨 앞에 한 겹. BGI에 그림이 있으면 임시 그림 대신 쓴다
-const BGI=/*BGI*/{},SKY=[[[.045,.055,.12],[.25,.31,.47]],[[.035,.03,.035],[.32,.25,.13]],[[.06,.018,.028],[.29,.10,.10]],[[.03,.03,.042],[.27,.23,.16]]];
+const BGI=/*BGI*/{},SKY=[[[.045,.055,.12],[.25,.31,.47]],[[.035,.03,.035],[.32,.25,.13]],[[.045,.028,.038],[.24,.155,.15]],[[.03,.03,.042],[.27,.23,.16]]];
 const LYW=[[2048,430],[2048,400],[2048,340],[2048,210]];
 const LAYT={};function layTex(r){if(LAYT[r])return LAYT[r];const hh=n=>{const x=Math.sin(n*127.1+r*311.7)*43758.5453;return x-Math.floor(x)},X=2048,Y=512,far=SKY[r][1];
  const out=[0,1,2,3].map(i=>{const c=document.createElement('canvas');c.width=X;c.height=Y;const q=c.getContext('2d');const k=[.42,.68,.86,1][i],col=(a=0)=>'rgb('+far.map(v=>Math.round(255*Math.max(0,(v*(1-k)*.82+.012)+a))).join(',')+')';
