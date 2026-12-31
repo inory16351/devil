@@ -24,7 +24,7 @@ main{max-width:940px;margin:auto;padding:16px}button{font:inherit;color:inherit;
 const D=/*DATA*/,IM=/*IMG*/;
 const $=i=>document.getElementById(i),CELL={2:5,1:1,0:-6},N=20,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let fin=false,rnd=Math.random,d=0,q=0,er=60,su=20,won=0,st='ask',ch=null,rot=0,tm=0;
-const EMB=window.EMB,lies=[];const base=()=>10+(EMB?EMB.will:0)+($('pr').checked?3:0)-Math.floor(su/25),grab=()=>er>=100?4:er>=75?3:er>=50?2:0,lim=v=>Math.max(2,Math.min(20-Math.max(2,grab()),v)),cells=a=>lim(base()+CELL[a]),cap=v=>Math.max(0,Math.min(100,v));
+const EMB=window.EMB,lies=[];const base=()=>10+(EMB?EMB.will+(EMB.talk||0):0)+($('pr').checked?3:0)-Math.floor(su/25),grab=()=>er>=100?4:er>=75?3:er>=50?2:0,lim=v=>Math.max(2,Math.min(20-Math.max(2,grab()),v)),cells=a=>lim(base()+CELL[a]),cap=v=>Math.max(0,Math.min(100,v));
 function wheel(k){ // 칸 0은 대성공, 19는 대실패. 성공 칸은 섞어 놓아 돌 때 긴장감을 준다
   const ord=[0,10,5,15,2,12,7,17,4,14,9,18,1,11,6,16,3,13,8,19],on=new Set(ord.slice(0,k)),g=grab(),ev=new Set(ord.slice(20-(g||1))),c=D[d].c;let h='';
   for(let i=0;i<N;i++){const a=(i-.47)/N*6.2832-1.5708,b=(i+.47)/N*6.2832-1.5708,f=r=>[Math.cos(a)*r,Math.sin(a)*r,Math.cos(b)*r,Math.sin(b)*r].map(v=>v.toFixed(2)),o=f(100),n=f(58);

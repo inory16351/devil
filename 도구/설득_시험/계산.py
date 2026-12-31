@@ -2,7 +2,8 @@
 import random
 CELL={2:5,1:1,0:-6}
 def grab(er): return 4 if er>=100 else 3 if er>=75 else 2 if er>=50 else 0   # 잠식 칸
-def cells(a,prep,will,sus,er=0): return max(2,min(20-max(2,grab(er)),10+CELL[a]+3*prep+min(3,will)-int(sus//25)))
+TALK=0  # 설득 확률 수련 단계(0~4)
+def cells(a,prep,will,sus,er=0): return max(2,min(20-max(2,grab(er)),10+CELL[a]+3*prep+min(3,will)+TALK-int(sus//25)))
 def last(sus,pick,prep,will):
     """잠식 100%에서 하는 마지막 대화. 세 번 안에 두 번 성공해야 살아남는다."""
     got=0
@@ -44,6 +45,8 @@ if __name__=='__main__':
         for pn,p,pr in [('이벤트 없음',None,0),('아무거나',rnd,0),('약점 공략',good,1)]:
             R=[run(dem,wil,p,pr) for _ in range(N)]; L=sorted(r[0] or 99 for r in R)
             print(nm,'|',pn,'| 빼앗기는 날(중앙값)',L[N//2],'| 30일 생존',round(sum(l==99 for l in L)/N*100),'%')
-    for pn,p,pr in [('아무거나',rnd,0),('약점 공략',good,0),('약점+준비',good,1)]:
-        print(pn,'마지막 대화 생존',round(sum(last(50,p,pr,0) for _ in range(20000))/200),'% | 잠식 80에서 이벤트 평균',round(sum(event(80,0,p,pr,0)[0]-80 for _ in range(20000))/20000,1))
-        D=[event(40,0,p,pr,0)[0]-40 for _ in range(20000)]; print(pn,'한 번 평균 잠식 변화',round(sum(D)/len(D),1),'최소/최대',min(D),max(D))
+    for TALK in (0,2,4):
+      print('설득 수련',TALK,'단계')
+      for pn,p,pr in [('아무거나',rnd,0),('약점 공략',good,0),('약점+준비',good,1)]:
+          print(pn,'마지막 대화 생존',round(sum(last(50,p,pr,0) for _ in range(20000))/200),'% | 잠식 80에서 이벤트 평균',round(sum(event(80,0,p,pr,0)[0]-80 for _ in range(20000))/20000,1))
+          D=[event(40,0,p,pr,0)[0]-40 for _ in range(20000)]; print(pn,'한 번 평균 잠식 변화',round(sum(D)/len(D),1),'최소/최대',min(D),max(D))

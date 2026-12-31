@@ -49,8 +49,14 @@ shape('blob',90,90,[((26,20,24,255),[(45,4),(66,10),(84,30),(80,54),(86,72),(62,
 for n in('jet','burst','ring','debris','plume','wake'):
     o['bk_'+n]=dict(k=1,st=9999,src='data:image/webp;base64,'+base64.b64encode(open(f'{I}이펙트_연속그림/{n}.webp','rb').read()).decode())
 # 블렌더에서 구운 획. 이름은 악마.js 의 FXS 와 같다
+# 사그라지는 구간은 남은 넓이가 고르게 줄도록 장면 순서를 다시 매긴다. b=절정이 끝나는 장면, m=그 뒤 17지점의 장면
 import glob
-for f in sorted(glob.glob(I+'이펙트_연속그림/획_*.webp')): o['fw_'+os.path.basename(f)[2:-5]]=dict(k=1,st=9999,src='data:image/webp;base64,'+base64.b64encode(open(f,'rb').read()).decode())
+FW={}
+def fade(f,b=0):
+    a=np.asarray(Image.open(f).convert('RGB'))[...,1].astype(float); c=a.shape[1]//6; n=a.shape[0]//c*6; v=np.array([a[k//6*c:(k//6+1)*c,k%6*c:(k%6+1)*c].sum() for k in range(n)]); v/=v.max()
+    b=b or int(np.argwhere(v>.9).max()); w=np.maximum.accumulate(v[b:][::-1])[::-1]; w=w-np.arange(len(w))*1e-6; e=int(np.argmax(w<.004)) or len(w)-1; w=w[:e+1]
+    return dict(n=n,b=b,m=[round(float(b+np.interp(-w[0]*(1-u/16)**1.6,-w,np.arange(e+1))),2) for u in range(17)])
+for f in sorted(glob.glob(I+'이펙트_연속그림/획_*.webp')): FW[os.path.basename(f)[2:-5]]=fade(f,16 if '못' in f or '_nail' in f else 0); o['fw_'+os.path.basename(f)[2:-5]]=dict(k=1,st=9999,src='data:image/webp;base64,'+base64.b64encode(open(f,'rb').read()).decode())
 # 외로움이 보내는 인형. 1 엿보기 2 달리기 3 뛰어오르기 4 매달리기
 a,f=cut(I+'악마/외로움/인형.png')
 for q in range(4):
@@ -95,4 +101,4 @@ for i,rn in enumerate(SKY):
     A,B=f'{I}배경/{rn}_가운데.png',f'{I}배경/{rn}_가까운.png'
     for j,(f,z,mv,fog,bl) in enumerate([(A,.52,.72,.82,2.2),(A,.95,.42,.59,.9),(B,.80,.16,.35,0)]):
         if os.path.exists(f): b=io.BytesIO(); band(f,SKY[rn],z,mv,fog,bl,j).save(b,'WEBP',quality=82); BG[f'{i}_{j}']='data:image/webp;base64,'+base64.b64encode(b.getvalue()).decode()
-h=R('game.html').replace('/*GFX*/',R('gfx.js')+R('방.js').split('if(typeof module')[0]+R('layers.js').replace('/*BGI*/{}',json.dumps(BG))+R('fluid.js')).replace('/*GAME*/',R('강화.js').split('if(typeof module')[0]+R('game.js').replace('/*DEMON*/',R('악마.js'))).replace('/*IMG*/{}',json.dumps(o)).replace('/*JOINT*/{}',R('joints.json')).replace('/*EJ*/{}',json.dumps(E)); open('../../전투_손맛_시험.html','w').write(h); print(len(h)//1024,'KB')
+h=R('game.html').replace('/*GFX*/',R('gfx.js')+R('방.js').split('if(typeof module')[0]+R('layers.js').replace('/*BGI*/{}',json.dumps(BG))+R('fluid.js')).replace('/*GAME*/',R('강화.js').split('if(typeof module')[0]+R('game.js').replace('/*DEMON*/',R('악마.js'))).replace('/*IMG*/{}',json.dumps(o)).replace('/*FW*/{}',json.dumps(FW)).replace('/*JOINT*/{}',R('joints.json')).replace('/*EJ*/{}',json.dumps(E)); open('../../전투_손맛_시험.html','w').write(h); print(len(h)//1024,'KB')

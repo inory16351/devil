@@ -135,13 +135,14 @@ void main(){int T=int(z.x+.5),S=int(z.w+.5);float t=z.y,sd=z.z;vec2 u=gl_FragCoo
  // 금화와 촛농 방울
  {float r=length(v);if(r>1.)discard;float e=smoothstep(.72,.9,r);vec3 c=k.rgb*mix(1.,.45,e)*(.7+.5*step(v.y+v.x*.4,.1));o=vec4(c,1.)*k.a;}}`);
 // 블렌더에서 구운 획. 한 칸에 R=빛의 세기(불투명도를 곱한 값) G=불투명도 B=번지는 빛. 색은 여기서 입힌다: 0 어둠, .5 악마의 색, .75 hot, 1 흰색
-const PW=prog(`layout(location=0)in vec2 p;layout(location=1)in vec2 q;layout(location=2)in vec4 c;layout(location=3)in vec4 m;out vec2 v;out vec4 k;out vec4 z;void main(){v=q;k=c;z=m;gl_Position=vec4(p.x/640.-1.,1.-p.y/360.,0,1);}`,`in vec2 v;in vec4 k,z;out vec4 o;uniform sampler2D tb,tC,tD;uniform vec2 res;uniform vec3 hot,hero;
-void main(){float f=floor(min(z.x,23.));vec2 u=clamp(vec2(v.x*.5+.5,.5-v.y*.5),.004,.996);vec3 s=textureLod(tb,(vec2(mod(f,6.),floor(f/6.))+u)/vec2(6.,4.),0.).rgb;
+const PW=prog(`layout(location=0)in vec2 p;layout(location=1)in vec2 q;layout(location=2)in vec4 c;layout(location=3)in vec4 m;out vec2 v;out vec4 k;out vec4 z;void main(){v=q;k=c;z=m;gl_Position=vec4(p.x/640.-1.,1.-p.y/360.,0,1);}`,`in vec2 v;in vec4 k,z;out vec4 o;uniform sampler2D tb,tC,tD;uniform vec2 res;uniform vec3 hot,hero,amb;
+vec3 fr(float f,vec2 u){vec2 S=vec2(textureSize(tb,0));float R=floor(S.y/S.x*6.+.5);return textureLod(tb,(vec2(mod(f,6.),floor(f/6.))+u)/vec2(6.,R),0.).rgb*step(f,R*6.-.5);}
+void main(){float f=floor(z.x);vec2 u=clamp(vec2(v.x*.5+.5,.5-v.y*.5),.004,.996);vec3 s=mix(fr(f,u),fr(f+1.,u),fract(z.x));
  float a=smoothstep(.04,.90,s.g),h=clamp(s.r/max(s.g,.05),0.,1.);vec3 c=mix(vec3(.014,.008,.020),k.rgb,smoothstep(.10,.48,h));c=mix(c,hot,smoothstep(.56,.76,h));c=mix(c,vec3(1.9,1.8,1.65),smoothstep(.80,.96,h));
- vec3 g=(k.rgb*s.b*.62+hot*s.b*s.b*.18)*(1.-a);vec2 w=gl_FragCoord.xy/res;vec4 D=texture(tD,w);float ch=texture(tC,w).a,key=ch*step(.5,D.b/max(D.a,.001)),m=z.y>.5?1.-.96*ch:1.-.82*key*smoothstep(1.,.8,length((vec2(w.x,1.-w.y)*vec2(1280.,720.)-hero.xy)/hero.z*vec2(1.5,1.)));o=vec4((c*a+g)*m,a*m)*k.a;}`);
+ c*=mix(amb,vec3(1.),smoothstep(.45,.85,h));vec3 g=(k.rgb*s.b*.62+hot*s.b*s.b*.18)*(1.-a);vec2 w=gl_FragCoord.xy/res;vec4 D=texture(tD,w);float ch=texture(tC,w).a,key=ch*step(.5,D.b/max(D.a,.001)),m=z.y>.5?1.-.96*ch:1.-.82*key*smoothstep(1.,.8,length((vec2(w.x,1.-w.y)*vec2(1280.,720.)-hero.xy)/hero.z*vec2(1.5,1.)));o=vec4((c*a+g)*m,a*m)*k.a;}`);
 // 악마의 통그림. 그림을 평면 그대로 보여 주되, 어둠에서 머리부터 나타나 꼬리부터 결을 따라 뜯겨 사라진다
 // p: x=나타난 정도 y=사라진 정도 z=번짐 w=씨앗. up=1 이면 바닥에서 솟는다
-const PX=prog(`layout(location=0)in vec4 a;out vec2 v;void main(){v=a.zw;gl_Position=vec4(a.x/640.-1.,1.-a.y/360.,0,1);}`,`in vec2 v;out vec4 o;uniform sampler2D t,tC,tD;uniform vec4 p,ey;uniform vec3 c,hero;uniform vec2 res;uniform float time,asp,up;
+const PX=prog(`layout(location=0)in vec4 a;out vec2 v;void main(){v=a.zw;gl_Position=vec4(a.x/640.-1.,1.-a.y/360.,0,1);}`,`in vec2 v;out vec4 o;uniform sampler2D t,tC,tD;uniform vec4 p,ey;uniform vec3 c,hero,amb;uniform vec2 res;uniform float time,asp,up;
 ${NOISE}
 float A(vec2 u){vec2 b=step(vec2(0.),u)*step(u,vec2(1.));return texture(t,clamp(u,0.,1.)).a*b.x*b.y;}
 void main(){float sd=p.w;bool U=up>.5;float ax=U?1.-v.y:1.-v.x,cr=U?v.x:v.y;float st=n(vec2(cr*(U?26.:34.)+sd,ax*2.2+sd))*.65+.35*n(vec2(cr*90.+sd,ax*5.));
@@ -150,7 +151,7 @@ void main(){float sd=p.w;bool U=up>.5;float ax=U?1.-v.y:1.-v.x,cr=U?v.x:v.y;floa
  for(int i=1;i<=7;i++){float q=float(i)/7.;sm=max(sm,A(v+(U?vec2(0.,-q*.05):vec2(q*(p.z*.9+.02),0.)))*step(q*.9+.08,st*1.35));}
  float e=.0045,rim=a*(1.-min(A(v+vec2(-e,-e*asp)),A(v+vec2(e*.4,-e*asp*1.4))));
  float g0=in_*out_;float body=a*g0,tail=max(0.,sm-a)*g0;
- vec3 col=s.rgb*mix(.80,.96,a);col=mix(col,col*c*1.1,.10);col=mix(col,c*1.05,smoothstep(.3,.8,rim)*(.18+.62*smoothstep(.45,.95,U?1.-v.y:v.x)));
+ vec3 col=s.rgb*mix(.80,.96,a);col=mix(col,col*c*1.1,.10);col*=amb;col=mix(col,amb*.42,.16);col=mix(col,c*1.05,smoothstep(.3,.8,rim)*(.18+.62*smoothstep(.45,.95,U?1.-v.y:v.x)));
  vec2 q=(v-ey.xy)*vec2(asp,1.);float eye=exp(-dot(q*30.,q*30.))*g0*(1.-p.y);
  vec3 tc=mix(vec3(.014,.008,.020),c,step(.74,st)*.9);float al=max(body,tail*.92);vec3 r=mix(tc,col,step(.5,body))*al+c*eye*.9+vec3(1.,.8,.7)*eye*eye*.7;
  vec2 w=gl_FragCoord.xy/res;vec4 D=texture(tD,w);float key=texture(tC,w).a*step(.5,D.b/max(D.a,.001));vec2 hq=(vec2(w.x,1.-w.y)*vec2(1280.,720.)-hero.xy)/hero.z;float hm=1.-.90*key*smoothstep(1.,.8,length(hq*vec2(1.5,1.)));o=vec4(r,al)*hm;}`);
