@@ -34,6 +34,6 @@ for d,f in dict(FR='앞오른쪽',FL='앞왼쪽',BR='뒤오른쪽',BL='뒤왼쪽
 for s,f in dict(F='앞',B='뒤').items():
     for n,q in dict(body='몸',head='머리',armA='팔1',armB='팔2',earA='귀1',earB='귀2').items(): part(f'rab_{s}_{n}',R+f'악마/허기/사역마/{f}/{q}.png',3)
 rg=open('뼈대.js').read().replace('/*PART*/{}',json.dumps(PT)).replace('/*JOINT*/{}',json.dumps(JT)).replace('/*EJ*/{}',json.dumps(EJ)).replace('/*SHARED*/',shared)
-h=h.replace('/*MAP*/',rg+open('유화.js').read()+open('맵.js').read()+open('구속구.js').read().replace('/*SAY*/{}',json.dumps(json.load(open('악마_말.json')),ensure_ascii=False)))
+h=h.replace('/*MAP*/',rg+open('맵.js').read()+open('구속구.js').read().replace('/*SAY*/{}',json.dumps(json.load(open('악마_말.json')),ensure_ascii=False)))
 for k,v in [('IMG',I),('PIC',P),('SLOT',SL),('TALK',open('../../악마_설득_시험.html').read())]: h=h.replace(f'/*{k}*/',j(v),1)
 open('../../게임_화면_시험.html','w').write(h); print(len(h)//1024,'KB','그림',len(P),'/',len(SL))

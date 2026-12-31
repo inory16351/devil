@@ -41,7 +41,7 @@ const $=i=>document.getElementById(i),DM={허기:{b:10,c:'#c3202c',nx:'포식',n
 const ND=['공격력 +10%','범위 +15%','첫 번째 핵심','공격력 +10%','속도 +10%','범위 +15%','두 번째 핵심'],COST=50;
 const RT={의지:['버티기','굳은 마음','차분한 숨','단단한 눈빛','태연한 얼굴','흔들림 없음','속마음 감추기','내 몸은 내 것'],회피:['가벼운 발','낮은 자세','긴 미끄러짐','빠른 숨','그림자 걸음','빈틈 찾기','두 번째 도약','잡히지 않는 아이'],패링:['램프 들기','버티는 뒷발','넓은 불빛','되받아치기','길어진 순간','깊은 어둠','연달아 막기','꺼지지 않는 불']};
 const RG=[['안식','지역_안식','잠과 평온한 죽음','등불을 든 유모'],['심판','지역_심판','죄와 벌','쇠사슬을 끄는 집행인'],['수명','지역_수명','태어남과 죽음의 순서','바늘을 든 재봉사'],['기록','지역_기록','기억과 망각','먹물에 젖은 사서']];
-let G,sel=0,tab='조각',scr='',prevScr='집',nu,opt={번쩍임:true,'화면 흔들림':true,'느린 동작':true,'유화 질감':true,'의심을 숫자로 보기':false};
+let G,sel=0,tab='조각',scr='',prevScr='집',nu,opt={번쩍임:true,'화면 흔들림':true,'느린 동작':true,'의심을 숫자로 보기':false};
 const neu=()=>({day:1,soul:100,er:0,su:0,dm:'허기',cd:1,n:[0,0,0,0,0,0,0],br:0,leg:'',w:{의지:0,회피:0,패링:0},tame:0,med:0,seal:1,pot:1,prog:0,prep:false,lies:[],cap:null,mem:1,out:false,log:''});
 const mag=(g=G)=>DM[g.dm].b+3*g.n.reduce((a,b)=>a+b,0)+g.cd,will=(g=G)=>10+3*g.w.의지+g.w.회피+g.w.패링+2*g.med,seen=(g=G)=>will(g)+g.tame;
 const night=(g=G)=>{const x=mag(g)-seen(g);return x>0?Math.min(25,x):-Math.min(10,Math.ceil(-x/2))},cl=v=>Math.max(0,Math.min(100,v)),sg=v=>v>0?'+'+v:v<0?'−'+-v:'0',stage=e=>e>=100?'강탈':e>=75?'위태':e>=50?'침범':e>=25?'속삭임':'평온';

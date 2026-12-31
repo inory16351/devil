@@ -48,11 +48,20 @@ shape('blob',90,90,[((26,20,24,255),[(45,4),(66,10),(84,30),(80,54),(86,72),(62,
 # 블렌더에서 구운 이펙트. 불 온도, 연기, 불투명도를 위에서 아래로 쌓은 흑백 그림으로 저장한다
 for n in('jet','burst','ring','debris','plume','wake'):
     o['bk_'+n]=dict(k=1,st=9999,src='data:image/webp;base64,'+base64.b64encode(open(f'{I}이펙트_연속그림/{n}.webp','rb').read()).decode())
+# 면으로 끊어 그린 액션 이펙트. G=모양 R=색면 B=심지
+for n in('star','slash','dash','shatter','rise','ring'):
+    o['bk_c_'+n]=dict(k=1,st=9999,src='data:image/webp;base64,'+base64.b64encode(open(f'{I}이펙트_연속그림/면_{n}.webp','rb').read()).decode())
 # 텍스처를 쓰지 않는 빛에 물리는 빈 그림
 i=Image.new('RGBA',(4,4),(255,255,255,0)); b=io.BytesIO(); i.save(b,'PNG'); o['words']=dict(k=1,st=999,src='data:image/png;base64,'+base64.b64encode(b.getvalue()).decode())
 a,f=cut(I+'소품/묘지_소품_원본.png'); lab,_=nd.label(nd.binary_dilation(f,iterations=5)); sz=np.bincount(lab.ravel()); sz[0]=0; L=[(nd.find_objects((lab==k).astype(int))[0],k) for k in sz.argsort()[-8:]]
 L.sort(key=lambda t:(t[0][0].start>540,t[0][1].start))
 for n,(s,k) in zip(('grave1','grave2','tree','column','candle','grass','thistle','fence'),L): b=a[s].copy(); b[lab[s]!=k]=0; add(n,Image.fromarray(b,'RGBA'),1.4,400)
+# 지역마다 다른 소품. 1은 문, 2~6은 가장자리에 놓는 것
+for i,rn in enumerate(['안식','심판','수명','기록']):
+    for q in '123456':
+        f=f'{I}배경/소품/{rn}_{q}.png'
+        if os.path.exists(f): add(f'r{i}_{q}',Image.open(f),1.35,400)
+add('altar',Image.open(I+'화면/맵_제단.png'),1.35,400)
 R=lambda p:open(p).read()
 def calm(m):   # 노란 부위가 형광처럼 뜨지 않게 채도와 밝기를 누른다
     a=np.asarray(m).astype(float); r,g,b=a[...,0],a[...,1],a[...,2]; y=np.clip((np.minimum(r,g)-b)/90,0,1)[...,None]*(np.abs(r-g)<70)[...,None]; l=(r*.3+g*.59+b*.11)[...,None]; a[...,:3]=a[...,:3]*(1-y)+(l+(a[...,:3]-l)*.55)*np.array([1.02,.95,.92])*.88*y; return Image.fromarray(a.clip(0,255).astype('uint8'),'RGBA')
@@ -80,4 +89,4 @@ for i,rn in enumerate(SKY):
     A,B=f'{I}배경/{rn}_가운데.png',f'{I}배경/{rn}_가까운.png'
     for j,(f,z,mv,fog,bl) in enumerate([(A,.52,.72,.82,2.2),(A,.95,.42,.59,.9),(B,.80,.16,.35,0)]):
         if os.path.exists(f): b=io.BytesIO(); band(f,SKY[rn],z,mv,fog,bl,j).save(b,'WEBP',quality=82); BG[f'{i}_{j}']='data:image/webp;base64,'+base64.b64encode(b.getvalue()).decode()
-h=R('game.html').replace('/*GFX*/',R('../화면_시험/유화.js')+R('gfx.js')+R('layers.js').replace('/*BGI*/{}',json.dumps(BG))+R('fluid.js')).replace('/*GAME*/',R('game.js')).replace('/*IMG*/{}',json.dumps(o)).replace('/*JOINT*/{}',R('joints.json')).replace('/*EJ*/{}',json.dumps(E)); open('../../전투_손맛_시험.html','w').write(h); print(len(h)//1024,'KB')
+h=R('game.html').replace('/*GFX*/',R('gfx.js')+R('방.js').split('if(typeof module')[0]+R('layers.js').replace('/*BGI*/{}',json.dumps(BG))+R('fluid.js')).replace('/*GAME*/',R('game.js')).replace('/*IMG*/{}',json.dumps(o)).replace('/*JOINT*/{}',R('joints.json')).replace('/*EJ*/{}',json.dumps(E)); open('../../전투_손맛_시험.html','w').write(h); print(len(h)//1024,'KB')

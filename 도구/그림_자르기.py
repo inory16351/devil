@@ -1,16 +1,20 @@
 """초록 배경 시트를 잘라 투명 PNG로 저장한다.
 python 그림_자르기.py 공격 <악마> <시트>      -> 이미지/악마/<악마>/공격_1~4.png
 python 그림_자르기.py 회피 <FR|FL|BR|BL> <시트> -> 이미지/주인공_부위/회피/<방향>_1~5.png
+python 그림_자르기.py 소품 <지역> <시트>      -> 이미지/배경/소품/<지역>_1~6.png (자홍 배경 시트)
 python 그림_자르기.py 화면 <시트가 든 폴더>   -> 이미지/화면, 이미지/배경"""
 import sys,os
 import numpy as np,scipy.ndimage as nd
 from PIL import Image
 I=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../이미지/')
+def key_m(p):   # 자홍 배경을 지운다
+    a=np.asarray(Image.open(p).convert('RGB')).astype(float); ex=np.minimum(a[...,0],a[...,2])-a[...,1]; al=np.clip(1-(ex-60)/110,0,1)
+    f=nd.binary_erosion(al>.98,iterations=2); ix=nd.distance_transform_edt(~f,return_distances=False,return_indices=True); a[~f]=a[tuple(ix)][~f]; return np.dstack([a,al*255]).astype('uint8')
 def key(p):   # 초록을 지우고 가장자리에 번진 초록을 뺀다
     a=np.asarray(Image.open(p).convert('RGB')).astype(float); ex=a[...,1]-np.maximum(a[...,0],a[...,2]); al=np.clip(1-(ex-24)/70,0,1)
     f=al>.98; ix=nd.distance_transform_edt(~nd.binary_erosion(f,iterations=1),return_distances=False,return_indices=True); e=(al<.98)|~nd.binary_erosion(f,iterations=1)
     a[e]=a[tuple(ix)][e]; return np.dstack([a,al*255]).astype('uint8')
-def grid(p,cols,rows,n):
+def grid(p,cols,rows,n,key=key):
     a=key(p); H,W=a.shape[:2]; lab,k=nd.label(nd.binary_dilation(a[...,3]>60,iterations=5)); cells=[np.zeros((H,W),bool) for _ in range(n)]
     for i,o in enumerate(nd.find_objects(lab),1):
         m=lab==i
@@ -27,6 +31,8 @@ if __name__=='__main__':
     k=sys.argv[1]
     if k=='공격':
         for i,m in enumerate(grid(sys.argv[3],2,2,4),1): save(m,I+f'악마/{sys.argv[2]}/공격_{i}.png')
+    elif k=='소품':
+        for i,m in enumerate(grid(sys.argv[3],3,2,6,key_m),1): save(m,I+f'배경/소품/{sys.argv[2]}_{i}.png')
     elif k=='회피':
         D=dict(FR='앞오른쪽',FL='앞왼쪽',BR='뒤오른쪽',BL='뒤왼쪽')[sys.argv[2]]
         for i,m in enumerate(grid(sys.argv[3],3,2,5),1): save(m,I+f'주인공_부위/회피/{D}_{i}.png')
