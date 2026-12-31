@@ -1,7 +1,7 @@
 // 은신처 한가운데에 묶인 악마. 연 노드만큼 자라고(진화), 잠식이 오르면 사슬이 끊어지고 오라가 번진다
 const BX=1000,BY=600,HT=[98,142,190,246],SGN=['작은 모습','자란 모습','깨어난 모습','진짜 모습'],KIND={허기:0,탐욕:1,게으름:2,원한:3,외로움:4};
 const evo=(g=G)=>g.n[6]?3:g.n[2]?2:g.n[0]?1:0,evoN=(n,s)=>s&&IM[`진화_${n}_${s}`]?`진화_${n}_${s}`:n,dimg=(g=G)=>IM[evoN(g.dm,evo(g))];
-const bh=(n,s)=>{const m=pic(evoN(n,s)),h=HT[s]+G.n.reduce((a,b)=>a+b,0)*2;return m?Math.min(h,310*m.height/m.width):h};
+const bh=(n,s)=>{const m=pic(evoN(n,s)),h=HT[s]+G.n.reduce((a,b)=>a+(b>0),0)*2;return m?Math.min(h,310*m.height/m.width):h};
 // 사슬: 단계가 오를수록 더 많이 묶고, 잠식 45%부터 하나씩 끊어진다. 마지막 하나는 끝까지 남는다
 const POST=[[-172,-44],[172,-44],[-186,44],[186,44]],chainN=s=>[4,4,6,8][s],cut=(i,n,er)=>i<n-1&&er>=45+i*50/(n-1),CO=[2,1,3,0,2,1,3,0],cutN=(s,er)=>{let k=0;for(let i=0;i<chainN(s);i++)k+=cut(i,chainN(s),er);return k};
 const D0={sg:null,ev:0,e:0,ve:0,cd:120,pull:0,t:0,er:0,fl:[]};

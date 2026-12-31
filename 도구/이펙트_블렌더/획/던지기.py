@@ -47,7 +47,7 @@ def noose(f):
             path=arc(h,h*.72,a+1.3+t*3,3.9*(-1)**i,0,(r*cos(a),r*sin(a)*.76-.42*t*t,0))
             ribbon(path,lambda u:.088*sin(pi*u)**.6*(1-t),solid(.52+.23*(i%3),1-t*t))
 
-# 양면 사각 구멍과 굴곡 없는 금속 단면
+# 테두리가 솟은 둥근 금화
 def coin(p,r,m,mats):
     verts=[]
     for z in (-.13,.13):
@@ -55,7 +55,7 @@ def coin(p,r,m,mats):
             for i in range(40):
                 a=i*tau/40
                 x,y=cos(a),sin(a)
-                q=[.41/max(abs(x),abs(y)),.80,1][j]
+                q=[.001,.72,1][j]
                 verts.append(p+m@V((x*q,y*q,z))*r)
     faces=[]
     colors=[]
