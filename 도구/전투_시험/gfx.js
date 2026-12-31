@@ -114,11 +114,6 @@ void main(){float f=min(z.x,gr.x*gr.y-1.),a=floor(f);float N=gr.x*gr.y-1.;vec3 s
  float hi=max(0.,s.r-b.r);float x=max(0.,s.r*s.r*4.-b.r*b.r*.9+hi*hi*1.6)*z.y,al=clamp(s.b*z.z,0.,1.);float w=max(0.,x-.75);vec3 fire=k.rgb*(x*1.05+x*x*.35)+mix(k.rgb,vec3(1.,.86,.62),.6)*w*w*.55;
  vec3 sm=s.g*z.z*(vec3(.17,.165,.20)*k.a+k.rgb*min(b.r*b.r*.7*z.y,.16));
  vec2 u=gl_FragCoord.xy/res;float key=texture(tC,u).a*step(.5,texture(tD,u).b/max(texture(tD,u).a,.001));float m=mix(1.-.86*key,1.,z.w);o=vec4((fire+sm)*m,al*m);}`);
-// 면으로 끊어 그린 이펙트. 그림에는 모양만 들어 있고 색은 여기서 입힌다: 검은 몸통, 색면(k.rgb), 달아오른 면(hot), 흰 심지
-const PC=prog(`layout(location=0)in vec2 p;layout(location=1)in vec2 q;layout(location=2)in vec4 c;layout(location=3)in vec4 m;out vec2 v;out vec4 k;out vec4 z;void main(){v=q;k=c;z=m;gl_Position=vec4(p.x/640.-1.,1.-p.y/360.,0,1);}`,`in vec2 v;in vec4 k,z;out vec4 o;uniform sampler2D tb,tC,tD;uniform vec2 res;uniform vec3 hot;
-void main(){float f=floor(min(z.x,23.));vec2 u=clamp(vec2(v.x*.5+.5,.5-v.y*.5),.004,.996);vec3 s=textureLod(tb,(vec2(mod(f,6.),floor(f/6.))+u)/vec2(6.,4.),0.).rgb;vec3 w=max(fwidth(s)*.8,.06);
- float a=smoothstep(.45-w.y,.45+w.y,s.g),c1=smoothstep(.5-w.x,.5+w.x,s.r),c2=smoothstep(.27-w.z,.27+w.z,s.b),c3=smoothstep(.76-w.z,.76+w.z,s.b);
- vec3 c=mix(mix(mix(vec3(.014,.008,.018),k.rgb,c1),hot,c2),vec3(1.9,1.8,1.65),c3);vec2 g=gl_FragCoord.xy/res;float key=texture(tC,g).a*step(.5,texture(tD,g).b/max(texture(tD,g).a,.001));a*=k.a*mix(1.-.85*key,1.,z.w);o=vec4(c*a,a);}`);
 // 참격 스미어와 어둠. m: x=종류 y=시간 z=씨앗 w=모양. 검은 몸통은 가리고 날 끝만 빛난다
 const PS=prog(`layout(location=0)in vec2 p;layout(location=1)in vec2 q;layout(location=2)in vec4 c;layout(location=3)in vec4 m;out vec2 v;out vec4 k;out vec4 z;void main(){v=q;k=c;z=m;gl_Position=vec4(p.x/640.-1.,1.-p.y/360.,0,1);}`,`in vec2 v;in vec4 k,z;out vec4 o;uniform sampler2D tC,tD;uniform vec2 res;uniform vec3 hero;uniform float time;
 ${NOISE}
@@ -139,35 +134,26 @@ void main(){int T=int(z.x+.5),S=int(z.w+.5);float t=z.y,sd=z.z;vec2 u=gl_FragCoo
  if(T==1){float r=length(v);vec2 q=v/max(r,.001);float w=n(q*2.2+sd+vec2(0.,time*.03))*.55+n(q*5.+sd-vec2(time*.05,0.))*.30+n(v*7.+vec2(sd,-time*.06))*.15;float sp=pow(n(q*7.+sd+vec2(time*.02,-time*.03)),3.);float R=t*(.42+.38*w+.62*sp);float a=smoothstep(R,R*.55,r)*k.a;a*=smoothstep(-.02,.25,a+.5*fbm(v*6.+vec2(sd,-time*.05))-.12);float rim=smoothstep(R*.55,R*.95,r)*a;float vein=pow(max(0.,1.-abs(fbm(v*3.2+vec2(sd,-time*.035))-.42)*9.),3.);o=vec4((vec3(.010,.007,.015)+k.rgb*(rim*.10+vein*.16*z.w))*a,a*.97)*hm;return;}
  // 금화와 촛농 방울
  {float r=length(v);if(r>1.)discard;float e=smoothstep(.72,.9,r);vec3 c=k.rgb*mix(1.,.45,e)*(.7+.5*step(v.y+v.x*.4,.1));o=vec4(c,1.)*k.a;}}`);
-// 악마의 형상. 그림은 화면에 나오지 않는다. 연기가 모일 자리(투명도)와 빛이 새어 나올 자리(밝은 부분)를 알려 주는 틀로만 쓰고, 보이는 것은 전부 여기서 만든다.
-// p: x=나타난 정도 y=흩어진 정도 z=번짐 w=씨앗
-const PX=prog(`layout(location=0)in vec4 a;out vec2 v;void main(){v=a.zw;gl_Position=vec4(a.x/640.-1.,1.-a.y/360.,0,1);}`,`in vec2 v;out vec4 o;uniform sampler2D t,tC,tD;uniform vec4 p;uniform vec3 c,hero;uniform vec2 res;uniform vec4 ey;uniform float time,asp;
+// 블렌더에서 구운 획. 한 칸에 R=빛의 세기(불투명도를 곱한 값) G=불투명도 B=번지는 빛. 색은 여기서 입힌다: 0 어둠, .5 악마의 색, .75 hot, 1 흰색
+const PW=prog(`layout(location=0)in vec2 p;layout(location=1)in vec2 q;layout(location=2)in vec4 c;layout(location=3)in vec4 m;out vec2 v;out vec4 k;out vec4 z;void main(){v=q;k=c;z=m;gl_Position=vec4(p.x/640.-1.,1.-p.y/360.,0,1);}`,`in vec2 v;in vec4 k,z;out vec4 o;uniform sampler2D tb,tC,tD;uniform vec2 res;uniform vec3 hot,hero;
+void main(){float f=floor(min(z.x,23.));vec2 u=clamp(vec2(v.x*.5+.5,.5-v.y*.5),.004,.996);vec3 s=textureLod(tb,(vec2(mod(f,6.),floor(f/6.))+u)/vec2(6.,4.),0.).rgb;
+ float a=smoothstep(.04,.90,s.g),h=clamp(s.r/max(s.g,.05),0.,1.);vec3 c=mix(vec3(.014,.008,.020),k.rgb,smoothstep(.10,.48,h));c=mix(c,hot,smoothstep(.56,.76,h));c=mix(c,vec3(1.9,1.8,1.65),smoothstep(.80,.96,h));
+ vec3 g=(k.rgb*s.b*.62+hot*s.b*s.b*.18)*(1.-a);vec2 w=gl_FragCoord.xy/res;vec4 D=texture(tD,w);float ch=texture(tC,w).a,key=ch*step(.5,D.b/max(D.a,.001)),m=z.y>.5?1.-.96*ch:1.-.82*key*smoothstep(1.,.8,length((vec2(w.x,1.-w.y)*vec2(1280.,720.)-hero.xy)/hero.z*vec2(1.5,1.)));o=vec4((c*a+g)*m,a*m)*k.a;}`);
+// 악마의 통그림. 그림을 평면 그대로 보여 주되, 어둠에서 머리부터 나타나 꼬리부터 결을 따라 뜯겨 사라진다
+// p: x=나타난 정도 y=사라진 정도 z=번짐 w=씨앗. up=1 이면 바닥에서 솟는다
+const PX=prog(`layout(location=0)in vec4 a;out vec2 v;void main(){v=a.zw;gl_Position=vec4(a.x/640.-1.,1.-a.y/360.,0,1);}`,`in vec2 v;out vec4 o;uniform sampler2D t,tC,tD;uniform vec4 p,ey;uniform vec3 c,hero;uniform vec2 res;uniform float time,asp,up;
 ${NOISE}
 float A(vec2 u){vec2 b=step(vec2(0.),u)*step(u,vec2(1.));return texture(t,clamp(u,0.,1.)).a*b.x*b.y;}
-float rg(vec2 q){return pow(max(0.,1.-abs(fbm(q)-.47)*7.),2.);}
-void main(){float T=time*.05,sd=p.w,loose=.022+.11*p.y+.07*(1.-p.x);
- // 연기는 꼬리 쪽으로 흘러간다. 머리는 또렷하고 뒤로 갈수록 풀린다
- vec2 w=vec2(fbm(vec2(v.x*4.+T*1.6+sd,v.y*5.)),fbm(vec2(v.x*4.+T*1.3,v.y*5.+sd+7.)))-.47;vec2 u=v+w*loose*(2.-1.1*v.x);
- float d=A(u)*.28;for(int i=0;i<8;i++){float a=float(i)*.785+.3;d+=A(u+vec2(cos(a)*.016,sin(a)*.030)*(i%2==0?1.:1.9))*.09;}
- float str=n(vec2(sd,v.y*38.))*.6+.4*n(vec2(sd+9.,v.y*13.)),tr=0.;for(int i=1;i<=9;i++){float q=float(i)/9.;tr=max(tr,A(u+vec2(q*(p.z*1.5+.015)*(.35+str),0.))*(1.-q)*(.25+.95*str));}
- float e=fbm(vec2(v.x*7.+T*2.2,v.y*11.+sd))*.65+n(vec2(v.x*9.+T*3.,v.y*34.+sd))*.35;
- float grow=smoothstep(0.,.35,e*.5+p.x*1.7-.55-(v.x-.35)*.9*(1.-p.x))*smoothstep(0.,.35,e*.5+v.x*.75-p.y*1.5+.12)*smoothstep(.03,.20,v.x-.16*(e-.4))*smoothstep(.0,.05,v.y)*smoothstep(1.,.96,v.x);
- float D=(max(d,tr*.75)-(e-.42)*(.55+.9*p.y))*grow,m=smoothstep(.16,.62,D);
- // 가장자리에서 타는 빛. 끊어졌다 이어지며 위로 핥는다
- float lick=smoothstep(.34,.66,fbm(vec2(v.x*9.+T*2.,v.y*8.+T*1.2+sd))),edge=exp(-pow((D-.30)*8.5,2.))*lick;
- // 눈, 이빨, 발톱처럼 밝은 자리는 색이 아니라 빛줄기로 바뀐다
- float f=0.;for(int i=0;i<5;i++){vec2 q=u+vec2(float(i)*.011*(.5+p.z*3.),0.);vec4 s=texture(t,clamp(q,0.,1.));f+=smoothstep(.40,.72,dot(s.rgb,vec3(.42,.48,.10)))*s.a*(1.-float(i)*.17);}f=f/3.3*grow;
- float fil=rg(vec2(v.x*5.+T*2.4,v.y*24.+sd)),vein=rg(vec2(v.x*4.+T,v.y*6.+sd))*m*(1.-f);
- vec3 hot=mix(c,vec3(1.,.95,.88),.62);
- vec3 glow=c*(edge*.95*mix(.35,1.,v.x)+f*(.45+.6*fil)+vein*.07+tr*(1.-d)*fil*.22*grow)+hot*(f*f*(.35+.95*fil)+edge*lick*.20*v.x);
- // 눈빛: 달려온 쪽으로 꼬리를 끈다. 발톱: 네 가닥이 휘어지며 허공을 긁는다
- vec2 q=(v-ey.xy)*vec2(asp,1.);float on=grow*(1.-p.y);float tl=.10+p.z*1.6,bk=smoothstep(-tl,0.,q.x)*step(q.x,.012);
- glow+=(hot*2.6*exp(-dot(q*vec2(34.,62.),q*vec2(34.,62.)))+c*1.1*exp(-dot(q*15.,q*15.))+(c*1.3+hot*.7)*exp(-pow(q.y*70.,2.))*bk*bk)*smoothstep(.15,.6,p.x)*(1.-p.y);
- q=(v-ey.zw)*vec2(asp,1.);float cl=.12+p.z*3.2;for(int i=0;i<4;i++){float fi=float(i),x=-q.x-.03*fi,y=q.y+.10-fi*.062+x*x*(.35+.12*fi)*sign(.6-ey.w)-.012*sin(x*9.+sd+fi);float b=smoothstep(cl*(1.-.13*fi),0.,x)*smoothstep(-.03,.02,x);glow+=(c*1.2+hot*b*b*1.5)*b*smoothstep(.013*b+.003,.002*b,abs(y))*smoothstep(.25,.7,p.x)*(1.-p.y);}
- glow*=1.-.65*p.y*p.y;
- vec2 g=gl_FragCoord.xy/res;vec4 Dp=texture(tD,g);float key=texture(tC,g).a*step(.5,Dp.b/max(Dp.a,.001));vec2 hq=(vec2(g.x,1.-g.y)*vec2(1280.,720.)-hero.xy)/hero.z;float hm=1.-.88*key*smoothstep(1.,.8,length(hq*vec2(1.5,1.)));
- // 번지는 빛을 색면과 흰 심지 두 단으로 끊는다
- m=smoothstep(.44,.56,m);float I=max(glow.r,max(glow.g,glow.b))/max(c.r,max(c.g,c.b)),b1=smoothstep(.40,.48,I),b2=smoothstep(1.05,1.2,I);m=max(m,b1);o=vec4(mix(mix(vec3(.012,.008,.017),c,b1),vec3(1.7,1.55,1.4),b2)*m,m*.97)*hm;}`);
+void main(){float sd=p.w;bool U=up>.5;float ax=U?1.-v.y:1.-v.x,cr=U?v.x:v.y;float st=n(vec2(cr*(U?26.:34.)+sd,ax*2.2+sd))*.65+.35*n(vec2(cr*90.+sd,ax*5.));
+ float in_=smoothstep(0.,.05,p.x*1.45-ax-.40*st*(1.-p.x)),out_=smoothstep(0.,.05,(U?1.-ax:1.-ax)*1.0+.42*st-p.y*1.50+.02);
+ vec4 s=texture(t,v);float a=smoothstep(.35,.65,A(v)),sm=0.;
+ for(int i=1;i<=7;i++){float q=float(i)/7.;sm=max(sm,A(v+(U?vec2(0.,-q*.05):vec2(q*(p.z*.9+.02),0.)))*step(q*.9+.08,st*1.35));}
+ float e=.0045,rim=a*(1.-min(A(v+vec2(-e,-e*asp)),A(v+vec2(e*.4,-e*asp*1.4))));
+ float g0=in_*out_;float body=a*g0,tail=max(0.,sm-a)*g0;
+ vec3 col=s.rgb*mix(.80,.96,a);col=mix(col,col*c*1.1,.10);col=mix(col,c*1.05,smoothstep(.3,.8,rim)*(.18+.62*smoothstep(.45,.95,U?1.-v.y:v.x)));
+ vec2 q=(v-ey.xy)*vec2(asp,1.);float eye=exp(-dot(q*30.,q*30.))*g0*(1.-p.y);
+ vec3 tc=mix(vec3(.014,.008,.020),c,step(.74,st)*.9);float al=max(body,tail*.92);vec3 r=mix(tc,col,step(.5,body))*al+c*eye*.9+vec3(1.,.8,.7)*eye*eye*.7;
+ vec2 w=gl_FragCoord.xy/res;vec4 D=texture(tD,w);float key=texture(tC,w).a*step(.5,D.b/max(D.a,.001));vec2 hq=(vec2(w.x,1.-w.y)*vec2(1280.,720.)-hero.xy)/hero.z;float hm=1.-.90*key*smoothstep(1.,.8,length(hq*vec2(1.5,1.)));o=vec4(r,al)*hm;}`);
 // 공격 예고: 바닥에 붉은 물감을 붓으로 칠한다. m: x=모양(0 원, 1 줄, 2 남은 체력) y=차오른 정도 z=씨앗 w=길이 비율. k.a=남은 정도(마르며 털 사이부터 벗겨진다)
 const PT=prog(`layout(location=0)in vec2 p;layout(location=1)in vec2 q;layout(location=2)in vec4 c;layout(location=3)in vec4 m;out vec2 v;out vec4 k;out vec4 z;void main(){v=q;k=c;z=m;gl_Position=vec4(p.x/640.-1.,1.-p.y/360.,0,1);}`,`in vec2 v;in vec4 k,z;out vec4 o;uniform sampler2D tC;uniform vec2 res;
 ${NOISE}

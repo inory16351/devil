@@ -48,9 +48,13 @@ shape('blob',90,90,[((26,20,24,255),[(45,4),(66,10),(84,30),(80,54),(86,72),(62,
 # 블렌더에서 구운 이펙트. 불 온도, 연기, 불투명도를 위에서 아래로 쌓은 흑백 그림으로 저장한다
 for n in('jet','burst','ring','debris','plume','wake'):
     o['bk_'+n]=dict(k=1,st=9999,src='data:image/webp;base64,'+base64.b64encode(open(f'{I}이펙트_연속그림/{n}.webp','rb').read()).decode())
-# 면으로 끊어 그린 액션 이펙트. G=모양 R=색면 B=심지
-for n in('star','slash','dash','shatter','rise','ring'):
-    o['bk_c_'+n]=dict(k=1,st=9999,src='data:image/webp;base64,'+base64.b64encode(open(f'{I}이펙트_연속그림/면_{n}.webp','rb').read()).decode())
+# 블렌더에서 구운 획. 이름은 악마.js 의 FXS 와 같다
+import glob
+for f in sorted(glob.glob(I+'이펙트_연속그림/획_*.webp')): o['fw_'+os.path.basename(f)[2:-5]]=dict(k=1,st=9999,src='data:image/webp;base64,'+base64.b64encode(open(f,'rb').read()).decode())
+# 외로움이 보내는 인형. 1 엿보기 2 달리기 3 뛰어오르기 4 매달리기
+a,f=cut(I+'악마/외로움/인형.png')
+for q in range(4):
+    w=f.shape[1]//4; s=nd.find_objects(f[:,q*w:(q+1)*w].astype(int))[0]; add(f'doll_{q+1}',Image.fromarray(a[:,q*w:(q+1)*w][s],'RGBA'),2.2,400)
 # 텍스처를 쓰지 않는 빛에 물리는 빈 그림
 i=Image.new('RGBA',(4,4),(255,255,255,0)); b=io.BytesIO(); i.save(b,'PNG'); o['words']=dict(k=1,st=999,src='data:image/png;base64,'+base64.b64encode(b.getvalue()).decode())
 a,f=cut(I+'소품/묘지_소품_원본.png'); lab,_=nd.label(nd.binary_dilation(f,iterations=5)); sz=np.bincount(lab.ravel()); sz[0]=0; L=[(nd.find_objects((lab==k).astype(int))[0],k) for k in sz.argsort()[-8:]]
@@ -70,6 +74,8 @@ for n in ['허기','탐욕','게으름','원한','외로움']:
     for q in '1234':
         f=f'{I}악마/{n}/공격_{q}.png'
         if os.path.exists(f): m=calm(Image.open(f)); w=round(m.width*1.32); b=Image.new('RGBA',(w,m.height+24),(12,9,16,0)); b.paste(m,(w-m.width-12,24)); add(f'st_{["허기","탐욕","게으름","원한","외로움"].index(n)}_{q}',b,1.55,48)
+    f=f'{I}악마/{n}/진화_3.png'  # 현신 때 온몸을 드러내는 그림
+    if os.path.exists(f): m=calm(Image.open(f)); w=round(m.width*1.32); b=Image.new('RGBA',(w,m.height+24),(12,9,16,0)); b.paste(m,(w-m.width-12,24)); add(f'st_{["허기","탐욕","게으름","원한","외로움"].index(n)}_5',b,1.35,48)
 for d in DN:
     for q in '12345':
         f=f'{I}주인공_부위/회피/{DN[d]}_{q}.png'
@@ -89,4 +95,4 @@ for i,rn in enumerate(SKY):
     A,B=f'{I}배경/{rn}_가운데.png',f'{I}배경/{rn}_가까운.png'
     for j,(f,z,mv,fog,bl) in enumerate([(A,.52,.72,.82,2.2),(A,.95,.42,.59,.9),(B,.80,.16,.35,0)]):
         if os.path.exists(f): b=io.BytesIO(); band(f,SKY[rn],z,mv,fog,bl,j).save(b,'WEBP',quality=82); BG[f'{i}_{j}']='data:image/webp;base64,'+base64.b64encode(b.getvalue()).decode()
-h=R('game.html').replace('/*GFX*/',R('gfx.js')+R('방.js').split('if(typeof module')[0]+R('layers.js').replace('/*BGI*/{}',json.dumps(BG))+R('fluid.js')).replace('/*GAME*/',R('game.js')).replace('/*IMG*/{}',json.dumps(o)).replace('/*JOINT*/{}',R('joints.json')).replace('/*EJ*/{}',json.dumps(E)); open('../../전투_손맛_시험.html','w').write(h); print(len(h)//1024,'KB')
+h=R('game.html').replace('/*GFX*/',R('gfx.js')+R('방.js').split('if(typeof module')[0]+R('layers.js').replace('/*BGI*/{}',json.dumps(BG))+R('fluid.js')).replace('/*GAME*/',R('강화.js').split('if(typeof module')[0]+R('game.js').replace('/*DEMON*/',R('악마.js'))).replace('/*IMG*/{}',json.dumps(o)).replace('/*JOINT*/{}',R('joints.json')).replace('/*EJ*/{}',json.dumps(E)); open('../../전투_손맛_시험.html','w').write(h); print(len(h)//1024,'KB')
