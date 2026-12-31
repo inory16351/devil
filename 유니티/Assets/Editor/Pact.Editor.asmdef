@@ -1,0 +1,1 @@
+{ "name": "Pact.Editor", "references": [ "Pact.Core", "Pact.View" ], "includePlatforms": [ "Editor" ] }

@@ -1,0 +1,44 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using static Pact.Draw;
+
+namespace Pact
+{
+    /// <summary>적 여덟 종의 뼈대와 자세.</summary>
+    public sealed class FoeRig
+    {
+        static readonly string[] Names = { "sheep", "owl", "judge", "crow", "tailor", "spider", "ink", "book" }; float ear, ve, px, pv, op; bool seen; readonly Dictionary<string, float> h = new Dictionary<string, float>(); float ln, ox, oy; public string Key;
+        public void Step(Foe f, float dt) { float x = (float)f.X, v = seen ? x - px : 0; px = x; ve += (v - pv) * .02f; pv = v; seen = true; ve += (-ear * .09f - ve * .13f) * dt; ear = Mathf.Clamp(ear + ve * dt, -.5f, .5f); }
+        static float Sin(float x) => Mathf.Sin(x); static float Cl(float x) => Mathf.Clamp01(x);
+        public void Pose(Foe f, int frame, Battle B)
+        {
+            float t = (float)f.T, wd = (float)Battle.Enemies[(int)f.Kind].Wind, w = f.State == FoeState.Wind ? Out(Cl(t / (wd * .7f))) : 0, rc = f.State == FoeState.Recover ? 1 - IO(Cl(t / 22)) : 0, i = frame * .07f + (float)f.Phase, s = Sin(i), mv = f.State == FoeState.Idle ? (float)f.Mv : 0, g = (float)f.Hop * .24f, e = ear * f.M; bool a = f.State == FoeState.Act, fl0 = f.State == FoeState.Stagger || f.State == FoeState.Dead, W = w > 0; float kick = fl0 ? Mathf.Exp(-t * .05f) : 0, ph = (float)f.Phase;
+            h.Clear(); ln = ox = oy = 0; void R(string n, float v) { h.TryGetValue(n, out var q); h[n] = q + v; } float A(float v) => a ? v : 0; float WW(float v) => W ? v : 0;
+            switch (f.Kind)
+            {
+                case FoeKind.Sheep: { float q = a ? t * .95f : g * 1.5f, m = a ? 1 : mv; R("leg1", .5f * m * Sin(q)); R("leg4", .5f * m * Sin(q + .5f)); R("leg2", -.5f * m * Sin(q)); R("leg3", -.5f * m * Sin(q + .5f)); R("head", .05f * s + e * .7f - .16f * w + A(-.3f) - rc * .2f + kick * .5f * Sin(t * .5f)); if (W) { ox = 26 * w; R("leg1", .55f * Mathf.Max(0, Sin(t * .7f))); ln = .07f * w; } if (a) ln = -.1f; oy = 4 * mv * Mathf.Abs(Sin(q)); break; }
+                case FoeKind.Owl: { float q = Sin(frame * .15f + ph), v = a ? Draw.Mix(-.95f, .75f, Snap(Cl(t / 6))) * (1 - Cl((t - 12) / 16)) : W ? .75f * w + .06f * Sin(t) : .34f * q; R("wingA", -v); R("wingB", v); R("head", .07f * s + e * .4f - .12f * w + kick * .4f * Sin(t * .5f)); oy = (fl0 ? 6 : 26) + 7 * Sin(frame * .075f + ph) + 16 * w - A(20 * Sin(Mathf.PI * Cl(t / 16))); break; }
+                case FoeKind.Judge: { float c = Cl(t / 8); R("armA", a ? Draw.Mix(-2.45f, -4.25f, c * c * c) : rc > 0 ? -4.25f * IO(rc) : W ? -2.45f * w + .05f * Sin(t * .8f) * w : .1f * s + .2f * mv * Sin(g)); R("armB", .12f * s - .3f * w + A(.6f) + kick * .8f); R("head", .04f * s + e * .35f + .1f * w - A(.22f) - rc * .14f + kick * .4f * Sin(t * .45f)); R("leg1", .5f * mv * Sin(g)); R("leg2", -.5f * mv * Sin(g)); ln = .05f * mv * Sin(g) + .1f * w + A(-.2f) - rc * .1f; break; }
+                case FoeKind.Crow: { float tl = W ? 0 : a ? .3f * Sin(t * .112f) : .1f * s, q = -.55f * w; R("wingA", tl + .55f * w + A(.2f)); R("wingB", tl + q - A(.2f)); R("panA", -tl * 1.2f - e + .12f * Sin(i * 1.3f)); R("panB", -tl * 1.2f - e + .12f * Sin(i * 1.3f + 1)); R("head", .06f * s + e * .5f + .18f * w - A(.12f) + kick * .4f * Sin(t * .5f)); ln = .05f * mv * Sin(g); oy = 5 * mv * Mathf.Abs(Sin(g)) + w * 8; break; }
+                case FoeKind.Tailor: { float c = Cl(t / 8), cs = a ? c * c * c : rc, k = rc > 0 ? rc : 1; R("armA", W ? .95f * w + .05f * Sin(t) : a || rc > 0 ? Draw.Mix(.95f, -.75f, cs) * k : .1f * s + .12f * mv * Sin(g)); R("armB", W ? -.95f * w - .05f * Sin(t) : a || rc > 0 ? Draw.Mix(-.95f, .75f, cs) * k : -.1f * s + .12f * mv * Sin(g)); R("head", .12f * Sin(i * 2) + e + kick * .5f * Sin(t * .6f)); ln = .1f * mv * Sin(g) + .12f * w + A(-.3f); oy = 8 * mv * Mathf.Abs(Sin(g)); break; }
+                case FoeKind.Spider: { void L(string n, float p, float d) => R(n, (.22f * mv * Sin(g * 1.7f + p) + .2f * w - (a && f.Shot > 0 ? .22f * Mathf.Exp(-(t % 15) * .25f) : 0) + kick * .4f) * d); L("leg1", 0, 1); L("leg2", 2, 1); L("leg3", 4, -1); L("leg4", 1, -1); oy = 4 * mv * Mathf.Abs(Sin(g * 1.7f)) - 8 * w; ox = A(14 * Mathf.Exp(-(t % 15) * .2f)); ln = .02f * s + kick * .1f * Sin(t * .4f); break; }
+                case FoeKind.Ink: R("armA", W ? 1.05f * w : a ? Draw.Mix(1.05f, -.75f, Snap(Cl((t - 2) / 7))) : -.75f * rc + .07f * s); R("armB", -.12f * s - .35f * w + kick * .7f); R("head", .05f * s + e * .6f + .12f * w - A(.12f) + kick * .4f * Sin(t * .5f)); R("leg1", .45f * mv * Sin(g)); R("leg2", -.45f * mv * Sin(g)); ln = .06f * mv * Sin(g) + .08f * w - A(.12f); break;
+                default: { bool bite = false; foreach (var m in B.Marks) if (m.F == f && m.L - m.T < 3) bite = true; float o = W ? .12f * w : a ? bite ? -.36f : t > 13 && t < 27 ? 0 : .16f : -.17f + .07f * Sin(i * 1.4f) - rc * .1f + kick * .3f * Mathf.Abs(Sin(t * .5f)); op = Draw.Mix(op, o, a ? .7f : .35f); R("up", op); R("tongue", .16f * Sin(i * 2) + e); R("leg1", f.Y > 4 ? .5f : 0); R("leg2", f.Y > 4 ? -.4f : 0); ln = .1f * w - A(.1f * Sin((float)f.Y * .05f)); break; }
+            }
+            if (kick > 0) ln -= .22f * kick * (f.Vx < 0 ? -1 : 1) * f.M;
+        }
+        static string Parent(string n) => n == "panA" ? "wingA" : n == "panB" ? "wingB" : null;
+        /// <summary>spot은 그림 속 자리(발밑 기준, 위가 양수)를 화면 자리로 바꾼다. 그림자는 다른 spot을 넘겨 바닥에 눕힌다.</summary>
+        public void Paint(Foe f, float jitter, Func<float, float, Vector2> spot, HeroRig.Painter paint)
+        {
+            string V = Names[(int)f.Kind] + (f.Back ? "_B" : "_F"); Key = V; var j = Art.Foe[V]; var R = j["root"][0]; float k = (float)Battle.Enemies[(int)f.Kind].Scale * (f.Elite ? 1.22f : 1), rq = (float)f.Rot, m = (float)f.Turn, sq = (float)f.Squash, sx = 1 + sq * .8f, sy = 1 - sq * .95f, l = ln, oxk = ox / k * .4f, lift = (float)f.Y + oy - (float)f.Sink / .8f; if (Mathf.Abs(m) < .16f) m = .16f * (m < 0 ? -1 : 1);
+            Vector2 Base(Vector2 p) { float x = (p.x - R.x) * sx + oxk, y = (p.y - R.y) * sy; var r = Rot(new Vector2(x, y), Vector2.zero, l * Ss(0, -420, y)); r.x *= m; if (rq != 0) r = Rot(r, new Vector2(0, -330), rq); return spot(r.x * k + jitter, -r.y * k + lift * .8f); }
+            foreach (var n in Art.Order[V])
+            {
+                h.TryGetValue(n, out float a); var P1 = Parent(n); float pa = 0; if (P1 != null) h.TryGetValue(P1, out pa); Vector2 c = j.TryGetValue(n, out var cj) ? cj[0] : R, pc = P1 != null && j.TryGetValue(P1, out var pj) ? pj[0] : R; bool bend = n == "tongue" || f.Kind == FoeKind.Sheep && n == "head";
+                paint(V + "_" + n, p => { if (a != 0) p = Rot(p, c, bend ? a * (.55f + .8f * Ss(60, 420, (p - c).magnitude)) : a); if (pa != 0) p = Rot(p, pc, pa); return Base(p); });
+            }
+        }
+    }
+}

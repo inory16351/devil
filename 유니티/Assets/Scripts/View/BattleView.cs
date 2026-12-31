@@ -1,0 +1,217 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.Rendering;
+using static Pact.Draw;
+
+namespace Pact
+{
+    /// <summary>전투를 화면에 그린다. 규칙은 Battle이 맡고, 여기서는 보이는 것만 다룬다.</summary>
+    public sealed class BattleView
+    {
+        readonly Battle B; readonly Draw D = new Draw(); readonly Sound snd; readonly HeroRig hero = new HeroRig(); readonly Dictionary<int, FoeRig> foes = new Dictionary<int, FoeRig>(); readonly CommandBuffer cb = new CommandBuffer { name = "전투" }; readonly System.Random rnd = new System.Random(11);
+        public RenderTexture Out; RenderTexture tC, tD, tS, tL, tG, b1, b1b, b2, b2b; readonly Material mChar, mWorld, mPaint, mStroke, mForm, mGlow, mPost; Texture2D roomTex;
+        sealed class Fx { public FxEvent e; public float t, end, x, y, z; public Color c, hot; }
+        sealed class Form { public FormEvent e; public float t, seed; }
+        sealed class Bit { public int k; public float x, y, z, vx, vy, vz, dr = .92f, gr, a = 1, t, l, w, h, seed; public Color c; public bool snow, cool; }
+        sealed class Glow { public float x, z, r, w, t, l; public Color c; }
+        sealed class Ghost { public float x, z, t, seed; public string dir; public int f; }
+        sealed class Dry { public float x, z, r, t, l, seed, ax, az, len; }
+        sealed class Prop { public string k; public float x, z, s, w; public int m; public bool gate; }
+        struct Light { public float x, z, r, w; public Color c; public Light(float x, float z, float r, float w, Color c) { this.x = x; this.z = z; this.r = r; this.w = w; this.c = c; } }
+        readonly List<Fx> fx = new List<Fx>(); readonly List<Form> forms = new List<Form>(); readonly List<Bit> bits = new List<Bit>(); readonly List<Glow> glows = new List<Glow>(); readonly List<Ghost> ghosts = new List<Ghost>(); readonly List<Dry> dry = new List<Dry>(); readonly List<Prop> props = new List<Prop>(); List<Prop> candles = new List<Prop>();
+        float trauma, kickX, kickY, zoom, zx, zz, flash, flX, flZ, des, hurt, ca, shadowIn = 1, camX, camZ, hudT; Color flC; Vector4 wave = new Vector4(0, 0, -999, 0); float waveT = 99, waveX, waveZ, waveS;
+
+        static Color C(float r, float g, float b) => new Color(r, g, b, 1);
+        static readonly Color[] DemonC = { C(1.5f, .1f, .06f), C(1.35f, .82f, .16f), C(.74f, .6f, .47f), C(1.35f, .34f, .14f), C(.52f, .42f, 1.5f) }, DemonH = { C(1.4f, .16f, .1f), C(1.2f, .75f, .2f), C(.9f, .74f, .55f), C(1.1f, .4f, .2f), C(.55f, .5f, 1.2f) }, HotC = { C(1.6f, .8f, .2f), C(1.65f, 1.25f, .4f), C(1.12f, 1, .8f), C(1.55f, .8f, .34f), C(.75f, .95f, 1.7f) };
+        static readonly Color Ember = C(1, .3f, .05f), Cyan = C(.16f, .62f, 1), Blood = C(.95f, .05f, .1f), Gold = C(1, .42f, .08f), Paint = C(.8f, .085f, .045f);
+        static readonly Color[] SkyA = { C(.045f, .055f, .12f), C(.035f, .03f, .035f), C(.045f, .028f, .038f), C(.03f, .03f, .042f) }, SkyB = { C(.25f, .31f, .47f), C(.32f, .25f, .13f), C(.24f, .155f, .15f), C(.27f, .23f, .16f) }, GroundA = { C(.95f, 1.06f, 1.3f), C(1.12f, .98f, .8f), C(1.25f, 1.02f, .92f), C(1.2f, 1.1f, .88f) }, GroundB = { C(.8f, .9f, 1.15f), C(.62f, .55f, .55f), C(1.08f, .93f, .88f), C(.95f, .92f, .85f) };
+        static readonly Vector2[][] Eyes = {
+            new[] { new Vector2(.884f, .451f), new Vector2(.805f, .59f), new Vector2(.857f, .529f), new Vector2(.682f, .46f) }, new[] { new Vector2(.901f, .387f), new Vector2(.864f, .471f), new Vector2(.896f, .418f), new Vector2(.691f, .232f) }, new[] { new Vector2(.86f, .503f), new Vector2(.803f, .395f), new Vector2(.841f, .34f), new Vector2(.65f, .258f) },
+            new[] { new Vector2(.95f, .428f), new Vector2(.805f, .507f), new Vector2(.857f, .496f), new Vector2(.672f, .245f) }, new[] { new Vector2(.849f, .515f), new Vector2(.744f, .786f), new Vector2(.819f, .457f), new Vector2(.741f, .351f) } };
+        const float Tail = 26; int K => (int)B.Kind; float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
+
+        public BattleView(Battle b, Sound s, int height = 1080)
+        {
+            B = b; snd = s; Material New(string n) => new Material(Resources.Load<Shader>("Shaders/" + n)); mChar = New("Char"); mWorld = New("World"); mPaint = New("Paint"); mStroke = New("Stroke"); mForm = New("Form"); mGlow = New("Glow"); mPost = New("Post");
+            int w = height * 16 / 9; RenderTexture RT(int x, int y, RenderTextureFormat f) { var t = new RenderTexture(x, y, 0, f, RenderTextureReadWrite.Linear) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp }; t.Create(); return t; }
+            tC = RT(w, height, RenderTextureFormat.ARGB32); tD = RT(w, height, RenderTextureFormat.ARGB32); tS = RT(w, height, RenderTextureFormat.ARGB32); tL = RT(w, height, RenderTextureFormat.ARGBHalf); tG = RT(w, height, RenderTextureFormat.ARGBHalf); Out = RT(w, height, RenderTextureFormat.ARGB32); b1 = RT(320, 180, RenderTextureFormat.ARGBHalf); b1b = RT(320, 180, RenderTextureFormat.ARGBHalf); b2 = RT(160, 90, RenderTextureFormat.ARGBHalf); b2b = RT(160, 90, RenderTextureFormat.ARGBHalf);
+            roomTex = new Texture2D(Room.GX, Room.GZ, TextureFormat.RGBA32, false, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            B.OnFx += AddFx; B.OnForm += e => forms.Add(new Form { e = e, seed = R(0, 40) }); B.OnSound += (n, v) => snd.Play(n, (float)v); B.OnShake += (t, x, y) => { trauma = Mathf.Max(trauma, (float)t); kickX = (float)x * 12; kickY = -(float)y * 9; }; B.OnZoom += (v, x, z) => { zoom = Mathf.Max(zoom, (float)v); zx = (float)x; zz = (float)z; };
+            B.OnLight += (t, v) => { flash = (float)v; flC = ColorOf(t); flX = (float)B.P.X; flZ = (float)B.P.Z; }; B.OnRoom += BuildRoom; B.OnHero += OnHero;
+        }
+        public void Dispose() { foreach (var t in new[] { Out, tC, tD, tS, tL, tG, b1, b1b, b2, b2b }) { t.Release(); UnityEngine.Object.Destroy(t); } UnityEngine.Object.Destroy(roomTex); cb.Release(); }
+
+        Color ColorOf(Tone t) => t == Tone.Dodge ? Cyan : t == Tone.Danger ? Ember : t == Tone.Elite ? C(1.1f, .1f, .06f) : DemonH[K];
+        void AddFx(FxEvent e)
+        {
+            var w = Art.Fx[e.Name]; var q = new Fx { e = e, t = -(float)e.Delay, x = (float)e.X, y = (float)e.Y, z = (float)e.Z, end = (float)e.Life * (w.b / (float)w.f + Tail / 24) };
+            switch (e.Tone) { case Tone.Parry: q.c = Blood; q.hot = HotC[K]; break; case Tone.Dodge: q.c = C(.12f, .34f, 1.4f); q.hot = C(.45f, .85f, 1.8f); break; case Tone.Danger: q.c = C(1.1f, .3f, .05f) * .85f; q.hot = C(1.6f, 1, .3f); break; case Tone.Elite: q.c = C(1.1f, .1f, .06f); q.hot = C(1.6f, .5f, .2f); break; default: q.c = DemonC[K] * .86f; q.hot = HotC[K]; break; }
+            fx.Add(q); if (!e.Ground && e.Delay <= 0 && e.Name != "nail" && e.Name != "crown") glows.Add(new Glow { x = q.x, z = q.z, r = (float)e.Size * 6.5f, w = .5f, l = 18, c = ColorOf(e.Tone) });
+        }
+        void OnHero(string s)
+        {
+            var P = B.P; float x = (float)P.X, z = (float)P.Z;
+            if (s == "perfect" || s == "good") { hero.Kick(P); ca = s == "perfect" ? .01f : .004f; if (s == "perfect") Sparks(x + (float)P.Fx * 60, 74, z + (float)P.Fz * 54, 16, DemonC[K], 12); foreach (var q in dry) q.t = Mathf.Max(q.t, q.l - 1); }
+            else if (s == "just") { des = 1; ca = .01f; for (int i = 0; i < 30; i++) bits.Add(new Bit { x = (float)P.X0 + R(-150, 150), y = R(20, 120), z = (float)P.Z0 + R(-105, 105), vy = R(.2f, .8f), dr = .98f, l = 110, w = R(3, 6), c = Cyan, a = .9f, seed = R(0, 40) }); Sparks(x, 70, z, 18, Cyan, 16); glows.Add(new Glow { x = x, z = z, r = 520, w = 1.3f, l = 60, c = C(.25f, .62f, 1.4f) }); }
+            else if (s == "hurt") { hurt = 1; ca = .008f; hudT = 30; Sparks(x, 80, z, 34, C(1, .2f, .1f), 15); waveX = x; waveZ = z; waveS = .5f; waveT = 0; }
+        }
+        void Sparks(float x, float y, float z, int n, Color c, float sp) { for (int i = 0; i < n; i++) { float a = R(0, 6.28f), v = Mathf.Pow(R(.12f, 1), 1.4f) * sp; bits.Add(new Bit { k = 1, x = x, y = y, z = z, vx = Mathf.Cos(a) * v, vz = Mathf.Sin(a) * v * .7f, vy = R(-.25f, 1) * v * .7f, gr = .18f, dr = .93f, l = R(14, 34), h = R(.8f, 1.9f), c = c, a = R(1, 1.8f), cool = true }); } }
+
+        // ---------- 방 꾸미기 ----------
+        void BuildRoom()
+        {
+            var o = B.Room; var px = new Color32[Room.N]; for (int i = 0; i < Room.N; i++) px[i] = new Color32((byte)Mathf.Clamp((float)(.5 + o.D[i] / 400) * 255, 0, 255), 0, 0, 255); roomTex.SetPixels32(px); roomTex.Apply(false);
+            props.Clear(); fx.Clear(); forms.Clear(); bits.Clear(); glows.Clear(); ghosts.Clear(); dry.Clear(); foes.Clear(); var G = o.R; string me(int k) => "r" + B.Region + "_" + k; camX = (float)B.P.X * .6f; camZ = (float)B.P.Z * .55f;
+            void Add(string k, double x, double z, double s, double w, int m = 0, bool gate = false) => props.Add(new Prop { k = k, x = (float)x, z = (float)z, s = (float)s, w = (float)w, m = m != 0 ? m : G.Next() < .5 ? 1 : -1, gate = gate });
+            void Fit(string[] ks, double s, double w, double f0, double f1, Func<double, double, bool> ok = null)
+            {
+                ks = ks.Where(Art.Has).ToArray(); if (ks.Length == 0) return;
+                for (int t = 0; t < 90; t++) { double x = (G.Next() - .5) * 2500, z = (G.Next() - .5) * 1340, f = o.Edge(x, z); if (f < f0 || f > f1 || ok != null && !ok(x, z) || o.Exits.Any(e => M.Hypot(e[0] - x, (e[1] - z) * .8) < w * .5 + 150) || M.Hypot(o.Entry[0] - x, o.Entry[1] - z) < w * .4 + 130 || props.Any(p => M.Hypot(p.x - x, (p.z - z) * 1.5) < (w + p.w) * .56)) continue; Add(ks[(int)(G.Next() * ks.Length)], x, z, s * (.88 + G.Next() * .24), w); return; }
+            }
+            foreach (var e in o.Exits) if (Art.Has(me(1))) Add(me(1), e[0], e[1] + 8, 1.36, 240, 1, true);
+            if (o.Kind == RoomKind.Rest || o.Kind == RoomKind.Memory || o.Kind == RoomKind.Altar) { string k = o.Kind == RoomKind.Rest ? "r0_6" : o.Kind == RoomKind.Memory ? "r3_5" : "altar"; Add(k, 0, 40, o.Kind == RoomKind.Rest ? 1.1 : o.Kind == RoomKind.Memory ? 1.5 : 1, 260, 1); for (int i = 0; i < 5; i++) { double a = Math.PI * (.1 + i * .4); Add("candle", Math.Cos(a) * 250, 40 + Math.Sin(a) * 150, .5, 90); } }
+            bool Back(double x, double z) => z > 40; double[] sz = { 0, 0, 1.25, 1.05, 0, 1.5, 1.15 }; foreach (int k in new[] { 2, 3, 5, 6 }) Fit(new[] { me(k) }, sz[k], 210, 6, 70, Back); for (int i = 0; i < 3; i++) Fit(new[] { me(2), me(5), me(6), me(3) }, 1.05, 190, 4, 60, Back);
+            for (int i = 0; i < 4; i++) Fit(new[] { "tree", "column", "fence", "grave1", "grave2" }, 1.35, 150, 4, 60, Back); for (int i = 0; i < 5; i++) Fit(new[] { me(4) }, .82, 150, 2, 46); for (int i = 0; i < 3; i++) Fit(new[] { "grave1", "grave2" }, .9, 120, 4, 50); for (int i = 0; i < 6; i++) Fit(new[] { "candle" }, .47, 230, 64, 190, (x, z) => M.Hypot(x / 430, z / 250) > 1); for (int i = 0; i < 9; i++) Fit(new[] { "grass", "thistle" }, .52, 90, 4, 50);
+            candles = props.Where(p => p.k == "candle").Take(7).ToList();
+        }
+
+        // ---------- 한 프레임 진행 ----------
+        readonly Dictionary<int, FoeState> was = new Dictionary<int, FoeState>(); readonly List<Mark> marksWas = new List<Mark>();
+        public void Step()
+        {
+            var P = B.P; float x0 = (float)P.X, z0 = (float)P.Z; marksWas.Clear(); marksWas.AddRange(B.Marks); int f0 = B.Frame; var room = B.Room; B.Tick(); if (B.Room != room) { x0 = (float)P.X; z0 = (float)P.Z; }
+            bool frozen = B.Freeze > 0; float dt = frozen ? .22f : (float)B.TimeScale; trauma = Mathf.Max(0, trauma - .04f); kickX *= .78f; kickY *= .78f; ca *= .9f; if (hudT > 0) hudT--; foreach (var m in marksWas) if (m.Done) dry.Add(new Dry { x = (float)m.X, z = (float)m.Z, r = (float)m.R, l = 34, seed = (float)m.Seed * 6 });
+            if (!frozen)
+            {
+                zoom *= Mathf.Pow(.93f, dt); if (!(B.Slow > 0 || P.Window > 30)) des = Mathf.Max(0, des - .05f); hurt *= .93f; flash *= Mathf.Pow(.84f, dt); shadowIn = Mix(shadowIn, B.giant != null ? 0 : 1, (B.giant != null ? .35f : .09f) * dt); hero.Step(P, dt, B.Frame, 5f * (float)B.Hero.Speed, D, x0, z0);
+                foreach (var f in B.Foes)
+                {
+                    if (!foes.TryGetValue(f.Id, out var r)) foes[f.Id] = r = new FoeRig(); r.Step(f, dt); was.TryGetValue(f.Id, out var w); if (w == FoeState.Wind && f.State == FoeState.Act && f.HasLine) dry.Add(new Dry { x = (float)f.Sx, z = (float)f.Sz, ax = (float)f.Ax, az = (float)f.Az, len = (float)f.Len0 + 30, r = (float)Battle.Enemies[(int)f.Kind].Line, l = 40, seed = (float)f.Phase });
+                    if (w != f.State && f.State == FoeState.Dead) Sparks((float)f.X, 60, (float)f.Z, 14, DemonC[K], 9); was[f.Id] = f.State;
+                }
+                if (P.State == HeroState.Dodge && P.T < 13) { var l = ghosts.Count > 0 ? ghosts[ghosts.Count - 1] : null; if (l == null || l.t >= 20 || Vector2.Distance(new Vector2(l.x, l.z), new Vector2((float)P.X, (float)P.Z)) >= 104) ghosts.Add(new Ghost { x = (float)P.X, z = (float)P.Z, dir = P.Dir, f = Mathf.Max(1, HeroRig.DodgeFrame(P.T)), seed = R(0, 30) }); }
+                foreach (var g in ghosts) g.t += dt; ghosts.RemoveAll(g => g.t >= 30); bool sn = B.Region == 0; if (B.Frame % 6 == 0) bits.Add(new Bit { x = (float)P.X + R(-1150, 1150), y = sn ? R(120, 260) : R(5, 120), z = (float)P.Z + R(-560, 560), vx = R(-.5f, .5f), vy = sn ? -R(.6f, 1.2f) : R(.1f, .5f), dr = 1, l = R(90, 170), w = sn ? R(2, 4.5f) : R(1.5f, 3.2f), c = sn ? C(.6f, .75f, 1) : Ember, a = .9f, seed = R(0, 40), snow = sn });
+                camX += ((float)P.X * .6f - camX) * .05f * dt; camZ += ((float)P.Z * .55f - camZ) * .05f * dt;
+            }
+            foreach (var g in glows) g.t += Mathf.Max(dt, .5f); glows.RemoveAll(g => g.t >= g.l); foreach (var g in dry) g.t += dt; dry.RemoveAll(g => g.t >= g.l); foreach (var f in forms) f.t += dt; forms.RemoveAll(f => f.t >= (float)f.e.Life); if (waveT < 22) waveT += Mathf.Max(dt, .5f);
+            foreach (var e in fx)
+            {
+                e.t += Mathf.Max(dt, .55f); var f = e.e.Follow; if (f != null) { if (B.Foes.Contains(f) && f.State != FoeState.Dead) { e.x = (float)(f.X + e.e.Ox); e.y = (float)(f.Y + e.e.Oy); e.z = (float)(f.Z + e.e.Oz); } else e.e.Hold = 0; }
+                if (e.e.Hold > 0) e.t = Mathf.Min(e.t, ((float)e.e.Hold + .5f) / 24 * (float)e.e.Life);
+            }
+            fx.RemoveAll(e => e.t >= e.end);
+            foreach (var b in bits) { b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; float q = Mathf.Pow(b.dr, dt); b.vx *= q; b.vz *= q; b.vy = b.vy * q - b.gr * dt; if (b.y < 2 && b.gr > 0) { b.y = 2; b.vy *= -.42f; b.vx *= .7f; } } bits.RemoveAll(b => b.t >= b.l);
+        }
+
+        // ---------- 그리기 ----------
+        static float FrameOf(Fx e) { var w = Art.Fx[e.e.Name]; float f = Mathf.Max(0, e.t / (float)e.e.Life * w.f); if (f <= w.b) return f; float u = Mathf.Min(15.999f, (f - w.b) / (Tail * w.f / 24) * 16); int i = (int)u; return Mix(w.m[i], w.m[i + 1], u - i); }
+        (float s, float x, float f) LightAt(float x, float z, List<Light> L, int from = 0)
+        { float s = 0, sx = 0, fr = 0; for (int i = from; i < L.Count; i++) { var l = L[i]; float d = Mathf.Sqrt((x - l.x) * (x - l.x) + (z - l.z) * (z - l.z)), w = l.w * Mathf.Pow(Mathf.Max(0, 1 - d / l.r), 1.4f); s += w; sx += w * Mathf.Clamp((l.x - x) / 70, -1, 1); fr += w * (l.z < z + 25 ? 1 : .25f); } return (s, s > 0 ? sx / s : 0, s > 0 ? fr / s : 1); }
+        Color Air() { var c = SkyB[B.Region]; float l = Mathf.Max(c.r, Mathf.Max(c.g, c.b)); return C(.35f + .65f * c.r / l, .35f + .65f * c.g / l, .35f + .65f * c.b / l); }
+        void PaintProp(Prop p, float shX, float shZ, bool shadow, int pass)
+        {
+            var m = Art.Images[p.k]; float w = m.w * m.k, h = m.h * m.k, k = p.s * .5f; var b = D.Proj(p.x, 0, p.z); float dx = p.x - (float)B.P.X, sw = p.k == "grass" || p.k == "thistle" ? Mathf.Sin(B.Frame * .03f + p.x) * .05f + Mathf.Clamp(dx / 60, -1, 1) * Mathf.Exp(-(float)M.Hypot(dx, p.z - B.P.Z) / 40) * .4f : 0;
+            D.Sprite(p.k, q => { float u = h - q.y, x = ((q.x - w / 2) * p.m + u * sw) * k, y = u * k; if (shadow) { var s = D.Proj(p.x + x + shX * y, 0, p.z + shZ * y); return s; } return new Vector2(b.x + x * b.z, b.y - y * b.z); }, mChar, pass);
+        }
+        void DodgeSprite(string dir, int f, float x, float z, float lift, float ox, float oy, int pass) { var m = Art.Images["ds_" + dir + "_" + f]; float w = m.w * m.k, h = m.h * m.k; var b = D.Proj(x, 0, z); D.Sprite("ds_" + dir + "_" + f, q => new Vector2(b.x + (q.x - w / 2) * .38f * b.z + ox, b.y - ((h - q.y) * .38f + lift * .8f) * b.z + oy), mChar, pass); }
+
+        public void Render()
+        {
+            var P = B.P; int frame = B.Frame; float px = (float)P.X, pz = (float)P.Z; int g = B.Region; var G = B.giant; float dim = G != null ? (float)G.Dim : 0, T = (float)P.T; float hp = P.Hp / (float)P.Max;
+            float tr = trauma * trauma, zk = Mathf.Min(.6f, zoom * 2.4f); D.Zoom = (1 + zoom) * BaseZoom; D.CamX = Mix(camX, zx, zk); D.CamZ = Mix(camZ, zz, zk); D.OffX = tr * 20 * Mathf.Sin(frame * 2.1f) + kickX * .7f; D.OffY = tr * 15 * Mathf.Sin(frame * 2.7f + 1) + kickY * .7f;
+            cb.Clear(); D.Begin(cb); D.Block.Clear(); float fk = .92f + .08f * Mathf.Sin(frame * .31f) * Mathf.Sin(frame * .17f), jp = B.Freeze > 0 && P.State == HeroState.Hurt ? Mathf.Sin(frame * 2.6f + B.Freeze * 2.6f) * 5 : 0; var rig = hero.Build(D, hero.Now, px + jp, pz, 0, false, null); float lz = hero.LampBehind ? pz + 14 : pz - 26; var q0 = D.Proj(px, 0, pz); float lx = px + (rig.lamp.x - q0.x) / q0.z, lb = (P.State == HeroState.Parry && T < 13 ? .8f : 0) + (P.State == HeroState.Command ? .9f * Mathf.Exp(-T * .1f) : 0);
+            // 빛
+            var L = new List<Light> { new Light(lx, lz, 430 + lb * 130, (1.25f + lb) * fk * (.7f + .3f * hp), C(1.25f, .8f, .42f)) }; if (B.Open > 0) foreach (var e in B.Room.Exits) L.Add(new Light((float)e[0], (float)e[1] - 20, 330, 1.1f * Mathf.Clamp01((float)B.Open / 30), C(1.25f, .62f, .26f)));
+            foreach (var q in glows.OrderByDescending(q => q.w * Mathf.Pow(1 - q.t / q.l, 1.5f)).Take(3)) L.Add(new Light(q.x, q.z, q.r, q.w * Mathf.Pow(1 - q.t / q.l, 1.5f), q.c)); if (flash > .04f) L.Add(new Light(flX, flZ, 760, flash * .75f, C(.2f + flC.r, .2f + flC.g, .2f + flC.b))); foreach (var f in B.Foes) if (f.State == FoeState.Wind) L.Add(new Light((float)f.X, (float)f.Z - 20, 190, .7f * Mathf.Clamp01((float)(f.T / Battle.Enemies[(int)f.Kind].Wind)), C(1.2f, .16f, .1f)));
+            for (int i = 0; i < candles.Count; i++) L.Add(new Light(candles[i].x, candles[i].z - 14, 240, .62f * (.9f + .1f * Mathf.Sin(frame * .23f + i * 2)), C(1.2f, .62f, .28f))); if (L.Count > 8) L.RemoveRange(8, L.Count - 8);
+
+            // 그림자
+            D.Target(tS, true); D.Block.SetVector("_Tint", new Vector4(.55f, 0, 0, 1)); foreach (var p in props) if (Mathf.Abs(p.x - px) < 1300) PaintProp(p, .42f, .24f, true, 1);
+            foreach (var f in B.Foes) if (f.State != FoeState.Grab && f.State != FoeState.Spawn && f.State != FoeState.Dead && foes.TryGetValue(f.Id, out var r)) { r.Pose(f, frame, B); float fx0 = (float)f.X, fz0 = (float)f.Z; r.Paint(f, 0, (x, y) => D.Proj(fx0 + x + .42f * y, 0, fz0 + .24f * y), (n, fn) => D.Sprite(n, fn, mChar, 1)); }
+            if (shadowIn > .03f) { float m = hero.Mirror, sX = .38f * m, sZ = -.78f; D.Block.SetVector("_Tint", new Vector4(0, 1.1f * shadowIn, 0, 1)); D.Sprite("G1", p => { float y = (p.y - 465) * .66f, x = ((p.x - 293) * .66f + Mathf.Sin(y * .03f + frame * .05f) * 5 * Ss(0, -200, y)) * (sX > 0 ? -1 : 1), u = -y; return D.Proj(px + x + sX * u, 0, pz + sZ * u); }, mChar, 1); }
+            D.Floor(px, 0, pz, 44, C(1, 0, 0), 1, 0); foreach (var f in B.Foes) { float sh = (float)Battle.Enemies[(int)f.Kind].Shadow; if (f.State == FoeState.Spawn || f.State == FoeState.Dead) { float t = (float)f.T, k = f.State == FoeState.Spawn ? Mathf.Clamp01(t / 8) * Mathf.Clamp01((40 - t) / 10) : Mathf.Clamp01((t - 10) / 8) * Mathf.Clamp01((46 - t) / 8); D.Floor((float)f.X, 0, (float)f.Z, sh * 1.7f * k, C(3, 0, 0), 1, 0); } else if (f.State != FoeState.Grab) D.Floor((float)f.X, 0, (float)f.Z, sh * (1 - Mathf.Min(.5f, ((float)f.Y + (f.Kind == FoeKind.Owl ? 26 : 0)) / 160)), C(1.1f, 0, 0), 1, 0); }
+            if (G != null && !G.Body) { float t = (float)G.T; if (t < 0) { float k = IO(Mathf.Clamp01((t + 13) / 11)); for (int i = 0; i < 9; i++) { float q = Mathf.Max(0, k - i * .055f); D.Floor(Mix(px, (float)G.X, q), 0, Mix(pz, (float)G.Z, q) + Mathf.Sin(q * 14) * 14 * (1 - q), (58 - i * 4) * (1 + .5f * k), C(0, 1.7f, 0), 1, 0); } } else D.Floor((float)G.X, 0, (float)G.Z, 200 * Mathf.Clamp01(1 - (t - 34) / 16) * Mathf.Clamp01((t + 3) / 6), C(0, 3.4f, 0), 1, 0); }
+            else if (B.Reaching) for (int i = 0; i < 7; i++) { float q = 1 - i * .12f; D.Floor(Mix(px, (float)B.ReachX, q), 0, Mix(pz, (float)B.ReachZ, q) + Mathf.Sin(q * 12) * 12 * (1 - q), 50 - i * 5, C(0, 1.7f, 0), 1, 0); }
+            D.Flush(mGlow, 2);
+
+            // 캐릭터와 소품. 뒤에 있는 것부터 그린다
+            D.Target(new RenderTargetIdentifier[] { tC, tD }, tC, true); void Tint(Color c, float a) => D.Block.SetVector("_Tint", new Vector4(c.r, c.g, c.b, a)); void Lit((float s, float x, float f) l, bool key, float mn = 0) => D.Block.SetVector("_Lit", new Vector4(Mathf.Clamp01(Mathf.Max(l.s, mn) / 2), l.x * .5f + .5f, Mathf.Clamp01(l.f) * .488f + (key ? .512f : 0), 1)); void Ds(float a, float s = 0) => D.Block.SetVector("_Ds", new Vector4(a, s, 1, 0)); Ds(0); D.Block.SetFloat("_Cy", 0);
+            void HeroPart(string n, Func<Vector2, Vector2> fn) => D.Sprite(n, fn, mChar, 0); var list = new List<(float z, Action draw)>();
+            foreach (var p in props) list.Add((p.z, () => { Lit(LightAt(p.x, p.z, L), false); float dp = Mathf.Clamp01((p.z - D.CamZ - 120) / 930); Tint(SkyB[g] * .42f, Mathf.Max(.6f * dp, p.k == "candle" ? .4f : p.k == "thistle" ? .42f : p.gate ? B.Open > 0 ? 0 : .45f : p.k == "altar" ? 0 : p.k == "r0_6" && g > 0 ? .34f : .16f)); PaintProp(p, 0, 0, false, 0); }));
+            foreach (var f in B.Foes) if (foes.TryGetValue(f.Id, out var r)) list.Add(((float)f.Z, () =>
+            {
+                float x = (float)f.X, z = (float)f.Z, sk = (float)f.Sink / 180; Lit(LightAt(x, z, L), true, .72f); if (f.State == FoeState.Grab) Tint(C(.02f, .012f, .03f), .38f); else if (sk > .01f) { Tint(C(.012f, .008f, .02f), Mathf.Clamp01(sk * 2.2f)); D.Block.SetFloat("_Cy", D.Proj(x, 0, z).y + 9); } else Tint(C(1, .88f, .74f), Mathf.Max((float)f.Flash * .85f, f.Kind == FoeKind.Ink || f.Kind == FoeKind.Crow || f.Kind == FoeKind.Book ? .27f : .07f));
+                float jt = B.Freeze > 0 && f.State == FoeState.Stagger ? Mathf.Sin(B.Freeze * 2.6f) * 6 : 0; r.Pose(f, frame, B); var b = D.Proj(x + jt, 0, z); r.Paint(f, 0, (u, v) => new Vector2(b.x + u * b.z, b.y - v * b.z), HeroPart); D.Block.SetFloat("_Cy", 0);
+            }));
+            foreach (var s in B.Shots) list.Add(((float)s.Z, () => { Lit(LightAt((float)s.X, (float)s.Z, L), true, .7f); Tint(C(1, .3f, .2f), .12f); var m = Art.Images[s.Kind]; Vector3 A = D.Proj((float)s.X, (float)s.Y, (float)s.Z), E = D.Proj((float)(s.X + s.Vx), (float)s.Y, (float)(s.Z + s.Vz)); float k = (s.Kind == "needle" ? .62f : s.Kind == "blob" ? .75f : .6f) * A.z, an = s.Lob ? (float)s.T * .2f : Mathf.Atan2(E.y - A.y, E.x - A.x) + (s.Sway ? .35f * Mathf.Sin((float)(s.T * .12 + s.Seed)) : 0); D.Sprite(s.Kind, q => (Vector2)A + Rot(new Vector2((q.x - m.w / 2f) * k, (q.y - m.h / 2f) * k), Vector2.zero, an), mChar, 0); }));
+            foreach (var o in B.Dolls) if (o.T >= 0) list.Add(((float)o.Z, () => { Lit(LightAt((float)o.X, (float)o.Z, L), true, .75f); Tint(C(.5f, .45f, 1), .06f); float t = (float)o.T; string n = o.State == 1 && (int)(t / 7) % 2 == 1 ? "doll_3" : o.State == 1 ? "doll_2" : o.State == 2 ? "doll_4" : "doll_1"; var m = Art.Images[n]; float k = .5f * (float)o.S.Big * (o.State == 3 ? 1 - Mathf.Clamp01(t / 16) : o.State == 0 ? Draw.Out(Mathf.Clamp01(t / 10)) : 1), up = o.State == 1 ? Mathf.Abs(Mathf.Sin(t * .33f + (float)o.Phase)) * 26 : o.State == 2 ? 54 + 6 * Mathf.Sin(t * .9f) : 0, w = m.w * m.k, h = m.h * m.k; var b = D.Proj((float)o.X, 0, (float)o.Z); D.Sprite(n, q => new Vector2(b.x + (q.x - w / 2) * o.M * k * b.z, b.y - ((h - q.y) * k + up * .8f) * b.z), mChar, 0); }));
+            list.Add((pz, () =>
+            {
+                var sl = LightAt(px, pz, L, 1); Lit((.92f + Mathf.Min(sl.s * .18f, .3f) + lb * .2f, Mathf.Clamp((lx - px) / 30, -1, 1), lz < pz ? 1 : .72f), true); bool dg = P.State == HeroState.Dodge; Tint(dg ? C(.35f, .6f, 1) : C(1, .9f, .8f), dg && T < 14 ? .1f : (float)P.Flash * .8f); if (dg && T < 11) Ds(.16f * Mathf.Sin(Mathf.PI * T / 11), 7); int df = dg ? HeroRig.DodgeFrame(P.T) : 0;
+                if (df > 0) DodgeSprite(P.Dir, df, px, pz, 0, 0, 0, 0);
+                else hero.Build(D, hero.Now, px + jp, pz, 0, true, HeroPart, dg || P.Flash > .05 ? (HeroRig.Painter)null : (n, fn) => { Tint(C(.1f, .055f, .06f), .82f); foreach (var o in new[] { new Vector2(-1.5f, 0), new Vector2(1.5f, 0), new Vector2(0, 1.6f), new Vector2(0, -1.2f) }) D.Sprite(n, q => fn(q) + o, mChar, 0); Tint(C(1, .9f, .8f), (float)P.Flash * .8f); });
+                Ds(0);
+            }));
+            list.Sort((a, b) => b.z.CompareTo(a.z)); foreach (var q in list) q.draw();
+
+            // 땅과 빛을 합친다
+            cb.SetGlobalTexture("_TC", tC); cb.SetGlobalTexture("_TD", tD); cb.SetGlobalTexture("_TS", tS); cb.SetGlobalTexture("_RM", roomTex); for (int i = 0; i < 3; i++) cb.SetGlobalTexture("_L" + i, Resources.Load<Texture2D>($"Art/bg_{g}_{i}")); cb.SetGlobalFloat("_T", frame);
+            var la = new Vector4[8]; var lc = new Vector4[8]; for (int i = 0; i < L.Count; i++) { la[i] = new Vector4(L[i].x, L[i].z, L[i].r, L[i].w * (1 - .72f * dim)); lc[i] = L[i].c; } cb.SetGlobalVectorArray("_L", la); cb.SetGlobalVectorArray("_LC", lc); cb.SetGlobalInt("_NL", L.Count); cb.SetGlobalInt("_Rg", g); cb.SetGlobalVector("_Cam", new Vector4(D.CamX, D.CamZ, D.Zoom, 0)); cb.SetGlobalVector("_Off", new Vector4(D.OffX, D.OffY, 0, 0));
+            cb.SetGlobalVector("_GA", GroundA[g] * (1 - .55f * dim)); cb.SetGlobalVector("_GB", GroundB[g] * (1 - .55f * dim)); cb.SetGlobalVector("_SkA", SkyA[g]); cb.SetGlobalVector("_SkB", SkyB[g]); cb.SetGlobalFloat("_Snow", g == 0 ? 1 : 0); cb.SetGlobalFloat("_Sd", (float)((B.RunSeed + B.Layer * .913 + B.Lane * .371) % 97)); cb.SetGlobalFloat("_Des", des * .8f);
+            float ey = D.Proj(D.CamX, 0, 770).y, zz0 = D.Zoom / BaseZoom; var lp = new Vector4[3]; float[] ld = { .05f, .12f, .24f }, lv = { .25f, .5f, .85f }, lo = { 4, 12, 24 }; for (int i = 0; i < 3; i++) lp[i] = new Vector4(D.CamX * ld[i] + i * 300, 224 + (ey - 224) * lv[i] + lo[i], 1 + (zz0 - 1) * (.4f + .2f * i), 0); cb.SetGlobalVectorArray("_LP", lp);
+            D.Target(tL, false); D.Full(mWorld);
+
+            // 바닥의 붓질
+            foreach (var e in dry) { float a = .98f * (1 - e.t / e.l); if (e.len > 0) D.FloorLine(e.x, e.z, e.ax, e.az, e.len, e.r, Paint, a, 1, 1, e.seed, e.len / e.r); else D.Floor(e.x, 2, e.z, e.r, Paint, a, 0, 1, e.seed); }
+            foreach (var f in B.Foes) { var E = Battle.Enemies[(int)f.Kind]; if (f.State == FoeState.Wind && f.HasLine) { float len = (float)f.Len0 + 30; D.FloorLine((float)f.Sx, (float)f.Sz, (float)f.Ax, (float)f.Az, len, (float)E.Line, Paint, 1, 1, Mathf.Clamp01((float)(f.T / E.Wind)), (float)f.Phase, len / (float)E.Line); } if (f.HpShow > 0 && f.State != FoeState.Dead && f.State != FoeState.Grab) D.Floor((float)f.X, 1, (float)f.Z, (float)E.Shadow + 22, C(.62f, .1f, .06f), Mathf.Clamp01((float)f.HpShow / 20), 2, Mathf.Clamp01((float)(f.Hp / f.MaxHp)), (float)f.Phase, 0, -1); }
+            if (B.Foes.Count > 0 && B.Gauge > .01) D.Floor(px, 1, pz, 66, DemonC[K] * (B.Gauge > .85 ? .95f : .62f), .9f, 2, (float)B.Gauge, 3.1f, 0, -1); foreach (var m in B.Marks) D.Floor((float)m.X, 2, (float)m.Z, (float)m.R, Paint, 1, 0, Mathf.Clamp01((float)(m.T / m.L)), (float)m.Seed * 6); D.Flush(mPaint);
+
+            // 이펙트
+            var hq = D.Proj(px, 62, pz); cb.SetGlobalVector("_Hero", new Vector4(hq.x, hq.y, 130 * hq.z, 0)); cb.SetGlobalVector("_Amb", Air()); Strokes(true); DrawForms();
+            if (G != null && G.T > -1 && !G.Body) { float t = (float)G.T, k = Draw.Out(Mathf.Clamp01((t + 1) / 11)) * (1 - IO(Mathf.Clamp01((t - 32) / 14))); if (k > .03f) D.Board((float)G.X - G.M * 20, 46, (float)G.Z + 30, G.Power > 1 ? 300 : 230, G.Power > 1 ? 130 : 100, Color.black, .72f, 1, k, 7.3f); }
+            foreach (var c in B.Pile) D.Board((float)c.X, 9, (float)c.Z, 13, 8, DemonC[1] * .62f, Mathf.Clamp01((float)c.T / 6), 2); foreach (var b in B.Bullets) for (int i = 3; i >= 0; i--) D.Board((float)(b.X - b.Vx * i * .9), (float)b.Y, (float)(b.Z - b.Vz * i * .9), (18 - i * 3) * Mathf.Max(.3f, Mathf.Abs(Mathf.Cos((float)b.T * .5f - i * .3f))), 18 - i * 3, DemonC[1] * (1 - i * .16f), 1 - i * .24f, 2); D.Flush(mGlow, 1); Strokes(false);
+            // 회피 잔상: 푸른 테두리를 두른 검은 형체
+            foreach (var h in ghosts) { if (M.Hypot(h.x - P.X, h.z - P.Z) < 52) continue; float b = Mathf.Max(.001f, Mathf.Clamp01(h.t / 30) * 1.15f - .12f); Ds(b, h.seed); Tint(C(.12f, .4f, 1.5f), .4f); foreach (var o in new[] { new Vector2(2.2f, 0), new Vector2(-2.2f, 0), new Vector2(0, 2.2f), new Vector2(0, -2.2f) }) DodgeSprite(h.dir, h.f, h.x, h.z, 0, o.x, o.y, 2); Tint(C(.004f, .008f, .02f), .97f); DodgeSprite(h.dir, h.f, h.x, h.z, 0, 0, 0, 2); } Ds(0);
+
+            // 빛 이펙트
+            D.Target(tG, true); for (int i = 0; i < candles.Count; i++) { var p = candles[i]; D.Board(p.x, 62, p.z, 60, 60, C(1, .45f, .14f), .26f * (.85f + .15f * Mathf.Sin(frame * .27f + i)), 0, 0, 0, -1); var m = Art.Images["candle"]; float k = p.s * .5f; var b = D.Proj(p.x, 0, p.z); foreach (var a in new[] { new Vector2(82, 22), new Vector2(132, 101), new Vector2(35, 147) }) D.Flat(b.x + (a.x - m.w / 2f) * m.k * p.m * k * b.z, b.y - (m.h - a.y) * m.k * k * b.z - 4, 11 * b.z, 17 * b.z, Ember, .52f, 8, .05f, i * 7 + a.x); }
+            if (P.Window > 0) D.Floor(px, 3, pz, 92, Cyan, .7f, 13, (float)P.Window / 80, 0, 44, -1); else if (P.Cooldown > 0 && P.State != HeroState.Dodge) D.Floor(px, 1, pz, 46, C(.3f, .5f, .9f), .4f, 13, 1 - (float)P.Cooldown / B.Hero.Cd, 0, 26, -1);
+            foreach (var f in B.Foes) if (f.State == FoeState.Wind && f.Locked) { double t = f.T - Battle.Enemies[(int)f.Kind].Wind + 12; if (t >= 0) { float k = (float)t / 12, w = 150 * (k < .15f ? Draw.Out(k / .15f) : 1 - .4f * k); D.Board((float)f.X - f.M * 18, 110, (float)f.Z - 8, w, w, C(1, .4f, .3f), 1.2f * Mathf.Pow(Mathf.Clamp01(1 - k), 1.8f), 5, k); } }
+            foreach (var m in B.Marks) if (m.Kind == MarkKind.Bolt && m.L - m.T < 3) D.Board((float)m.X, 330, (float)m.Z, 180, 340, C(1, .72f, .3f), 1.6f, 14, .1f, (float)m.Seed * 40);
+            foreach (var d in dry) if (d.len <= 0 && d.t < 12 && B.Region == 1) D.Board(d.x, 330, d.z, 180, 340, C(1, .72f, .3f), 1.5f, 14, d.t / 12, d.seed * 7);
+            { float s = q0.z, w = (74 + lb * 70) * fk * (1 + flash * .2f); D.Flat(rig.lamp.x, rig.lamp.y, w * s, w * s, C(1, .55f, .2f), .55f + lb * .5f, 0); }
+            foreach (var b in bits)
+            {
+                float k = b.t / b.l; if (b.k == 0) { float a = b.a * Mathf.Pow(1 - k, 1.3f); if (!b.snow) a *= .4f + .6f * Mathf.Abs(Mathf.Sin(b.t * .23f + b.seed)); D.Board(b.x, b.y, b.z, b.w, b.w, b.c, a, 0); continue; }
+                Vector2 A = D.Proj(b.x, b.y, b.z), V = D.Proj(b.x - b.vx * 1.5f, b.y - b.vy * 1.5f, b.z - b.vz * 1.5f), d = A - V; float l = Mathf.Max(3, d.magnitude), h = b.h * (1 - k * .6f) * D.Zoom * 1.7f; d = d.sqrMagnitude > 0 ? d.normalized : Vector2.right; var nn = new Vector2(-d.y, d.x) * h; D.Quad(A - d * l - nn, A + d * h - nn, A - d * l + nn, A + d * h + nn, b.c, b.a * (1 - k * k), 1);
+            }
+            // 남은 체력은 왼쪽 위의 램프 불로 보여 준다
+            for (int i = 0; i < P.Max; i++) { float x = 48 + i * 34, y = 52; bool on = i < P.Hp; if (on || hudT > 0 && i == P.Hp) { float k = on ? 1 : hudT / 15; D.Flat(x, y, 13, 24, Ember, .95f * k, 8, .05f, i * 9); D.Flat(x, y + 8, 26, 26, C(1, .45f, .12f), .5f * k, 0); } else D.Flat(x, y + 12, 9, 9, C(.35f, .3f, .35f), .5f, 0); }
+            D.Flush(mGlow, 0);
+
+            // 번짐과 합성
+            cb.SetGlobalTexture("_TG", tG); void Pass(RenderTexture to, Texture from, int pass, Vector4 dir = default) { D.Target(to, false); D.Block.SetTexture("_MainTex", from); D.Block.SetVector("_Dir", dir); D.Full(mPost, pass); } void Blur(RenderTexture src, RenderTexture a, RenderTexture b, float s) { Pass(b, src, 1, new Vector4(s / a.width, 0)); Pass(a, b, 1, new Vector4(0, s / a.height)); }
+            Pass(b1, tL, 0); Blur(b1, b1, b1b, 1); Blur(b1, b1, b1b, 1.6f); Blur(b1, b2, b2b, 1.2f); Blur(b2, b2, b2b, 2.2f); cb.SetGlobalTexture("_B1", b1); cb.SetGlobalTexture("_B2", b2);
+            if (waveT < 22) { var q = D.Proj(waveX, 40, waveZ); wave = new Vector4(q.x, q.y, waveT * 30, waveS * (1 - waveT / 22)); } else wave = new Vector4(0, 0, -999, 0); cb.SetGlobalVector("_Wave", wave); var cc = D.Proj(zx, 60, zz); cb.SetGlobalVector("_CC", new Vector4(cc.x / W, cc.y / H)); cb.SetGlobalFloat("_Ca", ca); cb.SetGlobalFloat("_Hurt", Mathf.Max(hurt * .6f, B.Result.Finished && !B.Result.Won ? .6f : 0)); cb.SetGlobalFloat("_Fade", B.Passing > 0 ? B.Passing < 27 ? Mathf.Clamp01((float)B.Passing / 22) : Mathf.Clamp01((60 - (float)B.Passing) / 26) : 0); Pass(Out, tL, 2); Graphics.ExecuteCommandBuffer(cb);
+        }
+        void Strokes(bool ground)
+        {
+            foreach (var e in fx.Where(e => e.e.Ground == ground && e.t >= 0).OrderByDescending(e => e.z).ToList())
+            {
+                var im = Art.Images["fw_" + e.e.Name]; var q = D.Proj(e.x, e.y, e.z); float h = 4 * (float)e.e.Size * q.z, a = e.e.Name == "crown" ? -.62f : e.e.Name == "harden" || e.e.Name == "nail" ? -.48f : 0, an = 0; int m = e.e.Flip; if (e.e.Aimed) { m = e.e.Dx < 0 ? -1 : 1; var b = D.Proj(e.x + (float)e.e.Dx * 120, e.y, e.z + (float)e.e.Dz * 120); an = Mathf.Atan2(q.y - b.y, Mathf.Abs(b.x - q.x) + .01f); }
+                float C0 = Mathf.Cos(an), s = Mathf.Sin(an); Vector2 V(float u, float v) { float x = u * h, y = (v - a) * h; return new Vector2(q.x + (x * C0 - y * s) * m, q.y - (x * s + y * C0)); }
+                D.Block.SetTexture("_MainTex", im.tex); D.Block.SetVector("_Hot", e.hot); D.Block.SetFloat("_Rows", Mathf.Floor(im.h / (float)im.w * 6 + .5f)); D.Quad(V(-1, -1), V(1, -1), V(-1, 1), V(1, 1), e.c, 1, FrameOf(e), ground ? 1 : 0); D.Flush(mStroke);
+            }
+        }
+        void DrawForms()
+        {
+            foreach (var f in forms.OrderByDescending(f => f.e.Z).ToList())
+            {
+                var e = f.e; string n = "st_" + K + "_" + e.Pose; if (!Art.Has(n)) continue; var m = Art.Images[n]; float k = Mathf.Clamp01(f.t / (float)e.Life), w = m.w * m.k, h = m.h * m.k; var q = D.Proj((float)e.X + e.M * Mix((float)e.From, (float)e.To, Draw.Out(k)), (float)e.Y, (float)e.Z); float z = (float)e.Scale * q.z, bob = 1 + .05f * Mathf.Sin(k * Mathf.PI), v = (1 - k) * (1 - k);
+                D.Block.SetVector("_P", new Vector4(Mathf.Clamp01(k / (float)e.In), Mathf.Clamp01((k - (float)e.Out) / (1 - (float)e.Out)), .2f * (.35f + v), f.seed)); D.Block.SetVector("_C", DemonC[K]); D.Block.SetVector("_Ey", e.Pose <= 4 ? (Vector4)Eyes[K][e.Pose - 1] : new Vector4(9, 9, 0, 0)); D.Block.SetFloat("_Asp", m.w / (float)m.h); D.Block.SetFloat("_Up", e.Rise ? 1 : 0); var im = m.st; m.st = 4096; D.Sprite(n, p => new Vector2(q.x + (p.x - w * .62f) * z * e.M, q.y + (p.y - h) * z * bob), mForm, 0); m.st = im;
+            }
+        }
+    }
+}
