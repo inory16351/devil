@@ -27,14 +27,14 @@ namespace Pact
         }
         void StartRun()
         {
-            view?.Dispose(); battle = new Battle((DemonKind)demon, Ranks[grown], 0, Grown(grown), region, stage, seedArg >= 0 ? seedArg : UnityEngine.Random.value * 9000 + 1); view = new BattleView(battle, sound, auto ? 720 : Mathf.Clamp(Screen.height, 720, 1440)); pilot = auto ? new Pilot(7) : null; battle.Begin(); menu.enabled = false; acc = 0; endT = 0; Time.timeScale = 1; pause.enabled = false;
+            view?.Dispose(); battle = new Battle((DemonKind)demon, Ranks[grown], 0, Grown(grown), region, stage, seedArg >= 0 ? seedArg : UnityEngine.Random.value * 9000 + 1); view = new BattleView(battle, sound, auto ? 720 : Mathf.Clamp(Screen.height, 720, 1440)); pilot = auto ? new Pilot(7) : null; battle.Begin(); Show(menu, false); acc = 0; endT = 0; Show(pause, false);
         }
         void Update()
         {
             if (battle == null) return;
             if (auto) { AutoStep(); return; }
             if (battle.Result.Finished) { endT += Time.unscaledDeltaTime; if (endT > 1.6f) ToMenu(battle.Result.Won ? $"보스를 쓰러뜨리고 돌아왔다. 영혼 {battle.Result.Soul}개를 얻었다." : $"쓰러졌다. 영혼 {battle.Result.Soul}개만 건졌다."); return; }
-            if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton7)) { pause.enabled = !pause.enabled; if (pause.enabled) Focus(pause); } if (pause.enabled) return;
+            if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton7)) Show(pause, !Paused); if (Paused) return;
             if (Input.GetKeyDown(KeyCode.J) || Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.JoystickButton2)) battle.PressParry(); if (Input.GetKeyDown(KeyCode.K) || Input.GetKeyDown(KeyCode.Space) || Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.JoystickButton0)) battle.PressDodge();
             acc += Mathf.Min(.1f, Time.unscaledDeltaTime) * 60; bool any = false; while (acc >= 1) { acc -= 1; battle.InputX = Input.GetAxisRaw("Horizontal"); battle.InputZ = Input.GetAxisRaw("Vertical"); view.Step(); any = true; if (battle.Result.Finished) break; } if (any) view.Render();
         }
@@ -46,7 +46,7 @@ namespace Pact
         }
         void OnRenderImage(RenderTexture s, RenderTexture d) { if (view != null && battle != null) Graphics.Blit(view.Out, d); else Graphics.Blit(s, d); }
         void OnPreCull() { var c = GetComponent<Camera>(); float a = Screen.width / (float)Screen.height, b = 16f / 9; c.rect = a > b ? new Rect((1 - b / a) / 2, 0, b / a, 1) : new Rect(0, (1 - a / b) / 2, 1, a / b); GL.Clear(true, true, Color.black); }
-        void ToMenu(string msg) { view.Dispose(); view = null; battle = null; pause.enabled = false; resultText.text = msg; menu.enabled = true; Focus(menu); }
+        void ToMenu(string msg) { view.Dispose(); view = null; battle = null; Show(pause, false); resultText.text = msg; Show(menu, true); }
 
         // ---------- 고르는 화면 ----------
         static readonly Color Bone = new Color(.91f, .86f, .77f), Dim = new Color(.62f, .56f, .50f), Panel = new Color(.10f, .08f, .09f, .96f), Btn = new Color(.17f, .13f, .15f), On = new Color(.42f, .12f, .09f);
@@ -62,13 +62,16 @@ namespace Pact
             Label(p, title, -455, y, 150, 40, 20, Dim, false, TextAnchor.MiddleRight); var bs = new Button[names.Length]; void Mark() { for (int i = 0; i < bs.Length; i++) { var c = bs[i].colors; c.normalColor = i == get() ? On : Btn; bs[i].colors = c; } }
             for (int i = 0; i < names.Length; i++) { int k = i; bs[i] = Press(p, names[i], -290 + i * 158, y, 146, 48, () => { set(k); Mark(); }); } Mark();
         }
+        bool Paused => pause.gameObject.activeSelf;
+        /// <summary>꺼진 화면의 버튼이 키 입력을 받지 않도록 통째로 끈다.</summary>
+        void Show(Canvas c, bool on) { c.gameObject.SetActive(on); EventSystem.current.SetSelectedGameObject(null); if (on) Focus(c); }
         void Focus(Canvas c) { var b = c.GetComponentInChildren<Button>(); if (b != null) EventSystem.current.SetSelectedGameObject(b.gameObject); }
         void BuildMenu()
         {
             menu = NewCanvas("고르는 화면", 10); var bg = Box(menu.transform, 0, 0, 4000, 3000).gameObject.AddComponent<Image>(); bg.color = new Color(.05f, .04f, .05f); var p = menu.transform; Label(p, "악마 계약 게임", 0, 270, 900, 80, 54, Bone, true); resultText = Label(p, "", 0, 205, 1000, 40, 20, new Color(.86f, .55f, .32f));
             var go = Press(p, "던전으로", 0, -190, 260, 64, StartRun, 28); Row(p, "악마", 130, Array.ConvertAll(Rules.Demons, d => d.Name), () => demon, v => demon = v); Row(p, "지역", 66, Regions, () => region, v => region = v); Row(p, "단계", 2, new[] { "1", "2", "3", "4", "5" }, () => stage - 1, v => stage = v + 1); Row(p, "성장", -62, Growth, () => grown, v => grown = v);
             Label(p, "이동 WASD   패링 J 또는 왼쪽 클릭   회피 Space 또는 오른쪽 클릭   멈춤 Esc", 0, -265, 1100, 40, 18, Dim); Press(p, "끝내기", 0, -320, 140, 42, Application.Quit, 18); EventSystem.current.SetSelectedGameObject(go.gameObject);
-            pause = NewCanvas("멈춤", 20); Box(pause.transform, 0, 0, 4000, 3000).gameObject.AddComponent<Image>().color = new Color(0, 0, 0, .6f); var q = Box(pause.transform, 0, 0, 380, 260); q.gameObject.AddComponent<Image>().color = Panel; Label(q, "멈춤", 0, 85, 300, 50, 30, Bone, true); Press(q, "계속하기", 0, 15, 260, 54, () => pause.enabled = false); Press(q, "포기하고 나가기", 0, -55, 260, 54, () => ToMenu("던전에서 빠져나왔다.")); pause.enabled = false;
+            pause = NewCanvas("멈춤", 20); Box(pause.transform, 0, 0, 4000, 3000).gameObject.AddComponent<Image>().color = new Color(0, 0, 0, .6f); var q = Box(pause.transform, 0, 0, 380, 260); q.gameObject.AddComponent<Image>().color = Panel; Label(q, "멈춤", 0, 85, 300, 50, 30, Bone, true); Press(q, "계속하기", 0, 15, 260, 54, () => Show(pause, false)); Press(q, "포기하고 나가기", 0, -55, 260, 54, () => ToMenu("던전에서 빠져나왔다.")); Show(pause, false);
         }
     }
 

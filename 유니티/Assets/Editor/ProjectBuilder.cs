@@ -22,10 +22,11 @@ namespace Pact.EditorTools
         [MenuItem("악마 계약/장면 다시 만들기")]
         public static void Setup()
         {
-            PlayerSettings.productName = "악마 계약 게임"; PlayerSettings.companyName = "devil"; PlayerSettings.colorSpace = ColorSpace.Gamma; PlayerSettings.defaultScreenWidth = 1280; PlayerSettings.defaultScreenHeight = 720; PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow; PlayerSettings.resizableWindow = true; PlayerSettings.runInBackground = true; PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
+            PlayerSettings.productName = "악마 계약 게임"; PlayerSettings.companyName = "devil"; PlayerSettings.colorSpace = ColorSpace.Gamma; PlayerSettings.defaultScreenWidth = 1280; PlayerSettings.defaultScreenHeight = 720; PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow; PlayerSettings.resizableWindow = true; PlayerSettings.runInBackground = true; PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.StandaloneWindows64, false); PlayerSettings.SetGraphicsAPIs(BuildTarget.StandaloneWindows64, new[] { UnityEngine.Rendering.GraphicsDeviceType.Direct3D11, UnityEngine.Rendering.GraphicsDeviceType.Direct3D12, UnityEngine.Rendering.GraphicsDeviceType.OpenGLCore }); PlayerSettings.SetScriptingBackend(UnityEditor.Build.NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);
             var s = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single); var g = new GameObject("게임"); var c = g.AddComponent<Camera>(); c.clearFlags = CameraClearFlags.SolidColor; c.backgroundColor = Color.black; c.cullingMask = 0; c.orthographic = true; g.AddComponent<AudioListener>(); g.AddComponent<Game>(); EditorSceneManager.SaveScene(s, ScenePath); EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) }; AssetDatabase.SaveAssets();
         }
         [MenuItem("악마 계약/윈도우 빌드")] public static void Windows() => Build(BuildTarget.StandaloneWindows64, "Build/Windows/DevilPact.exe");
+        public static void All() { Setup(); Linux(); Windows(); }
         public static void Linux() => Build(BuildTarget.StandaloneLinux64, "Build/Linux/DevilPact");
         static void Build(BuildTarget t, string path)
         {
