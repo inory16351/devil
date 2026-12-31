@@ -51,7 +51,7 @@ function demonStat(i,n,br,c={}){
 const SEC=v=>(v/60).toFixed(2)+'초';
 const TRAIN={
  반응:{n:'패링 반응 속도',max:5,cost:[40,70,110,160,220],t:s=>`판정 ${SEC(s.guard)} · 완벽 ${SEC(s.perfect)} · 실패 빈틈 ${SEC(s.gap-12)}`},
- 대쉬:{n:'최대 대쉬 횟수',max:2,cost:[120,280],t:s=>`연속 ${s.dash}회`},
+ 대쉬:{n:'최대 대시 횟수',max:2,cost:[120,280],t:s=>`연속 ${s.dash}회`},
  판정:{n:'회피 판정',max:5,cost:[40,70,110,160,220],t:s=>`무적 ${SEC(s.safe)} · 재사용 ${SEC(s.cd)}`},
  생명:{n:'생명력',max:5,cost:[50,80,120,170,230],t:s=>`램프 불 ${s.hp}개`},
  기력:{n:'의지력',max:5,cost:[40,70,110,160,220],t:s=>`의지력 +${s.will}`},
