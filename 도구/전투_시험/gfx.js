@@ -1,6 +1,6 @@
 // ---------- 카메라: 위에서 비스듬히 내려다본다 ----------
-const W=1280,H=720,TH=.86,ST=Math.sin(TH),CT=Math.cos(TH),D=1500,CY=400;
-const cam={x:0,z:0,zoom:1,ox:0,oy:0};
+const W=1280,H=720,TH=.86,ST=Math.sin(TH),CT=Math.cos(TH),D=1500,CY=392;
+const BZ=.72,SS=window.SS||(window.MANUAL?1:1.5),cam={x:0,z:0,zoom:BZ,ox:0,oy:0};gl.width=W*SS;gl.height=H*SS;
 const proj=(x,y,z)=>{const dx=x-cam.x,dz=z-cam.z,s=D/(D+dz*CT-y*ST)*cam.zoom;return[640+dx*s+cam.ox,CY-(dz*ST+y*CT)*s+cam.oy,s]};
 const g=gl.getContext('webgl2',{alpha:false,antialias:false,preserveDrawingBuffer:true});const HDR=g.getExtension('EXT_color_buffer_float');
 const prog=(v,f)=>{const p=g.createProgram();for(const[t,s]of[[g.VERTEX_SHADER,v],[g.FRAGMENT_SHADER,f]]){const x=g.createShader(t);g.shaderSource(x,'#version 300 es\nprecision highp float;\n'+s);g.compileShader(x);if(!g.getShaderParameter(x,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(x));g.attachShader(p,x)}g.linkProgram(p);if(!g.getProgramParameter(p,g.LINK_STATUS))throw Error(g.getProgramInfoLog(p));const u={};return{p,u:n=>u[n]??(u[n]=g.getUniformLocation(p,n))}};
@@ -25,12 +25,12 @@ void main(){vec2 r=vec2(1280.,720.),px=vec2(v.x,1.-v.y)*r;
  vec2 q=(px-off-vec2(640.,${CY}.))/cam.z;float b=-q.y/${D}.;float dz=b*${D}./max(.05,${ST}-b*${CT});float dx=q.x/${D}.*(${D}.+dz*${CT});vec2 w=vec2(dx,dz)+cam.xy;
  // 바닥: 깨진 돌판, 흙, 마른 풀
  vec2 sl=w/vec2(118.,96.);sl.x+=.5*mod(floor(sl.y),2.)+.12*n(w*.01);vec2 id=floor(sl),f=fract(sl);float wob=.05*n(w*.07);float edge=min(min(f.x,1.-f.x)*1.2,min(f.y,1.-f.y))-wob;
- float dirt=smoothstep(.42,.60,fbm(w*.0052+3.)+.28*smoothstep(330.,640.,length(w*vec2(1.,1.35))));
+ float dirt=smoothstep(.42,.60,fbm(w*.0052+3.)+.28*smoothstep(430.,900.,length(w*vec2(1.,1.35))));
  vec3 stone=mix(vec3(.26,.24,.25),vec3(.33,.30,.29),h(id+3.))*(.82+.3*fbm(w*.03));stone*=mix(.42,1.,smoothstep(.0,.035,edge));
  float crack=smoothstep(.018,.0,abs(n(w*.028+id*3.)-.5))*step(.55,h(id));stone*=1.-.5*crack;
  vec3 soil=mix(vec3(.17,.135,.12),vec3(.27,.21,.16),fbm(w*.018));soil*=.85+.35*n(w*vec2(.25,.09));stone*=gA;soil*=gB;vec3 gr=mix(stone,soil,dirt);if(snow>0.){float sn=smoothstep(.30,.52,fbm(w*.011+11.)+.10*n(w*.09)+.12*smoothstep(.12,.0,edge));gr=mix(gr,vec3(.29,.335,.42)*(.8+.35*n(w*.05))+.10*step(.965,h(floor(w*.55))),sn*snow);}
- float fall=smoothstep(560.,1050.,length(w*vec2(1.,1.5)));gr=mix(gr,vec3(.055,.05,.06),fall);
- vec3 li=vec3(.62,.62,.80);for(int i=0;i<nL;i++){float d=distance(w,L[i].xy);li+=LC[i]*L[i].w*pow(max(0.,1.-d/L[i].z),1.7);}
+ float fall=smoothstep(760.,1330.,length(w*vec2(1.,1.5)));gr=mix(gr,vec3(.055,.05,.06),fall);
+ vec3 li=vec3(.46,.46,.62);for(int i=0;i<nL;i++){float d=distance(w,L[i].xy);li+=LC[i]*L[i].w*pow(max(0.,1.-d/L[i].z),1.7);}
  float lum=dot(li,vec3(.33));float sh=texture(tS,v).r;li*=1.-.62*sh;float hat=smoothstep(.5,.95,sin((w.x+w.y*1.3)*.33+n(w*.02)*8.))*smoothstep(.75,.35,lum);gr*=1.-.22*hat;
  vec3 bg=gr*li;
  // 종이 캐릭터
@@ -88,11 +88,18 @@ void main(){vec2 r=vec2(1280.,720.),u=v;vec2 p=(vec2(v.x,1.-v.y)*r-wave.xy)*vec2
  vec2 cd=(v-vec2(cc.x,1.-cc.y))*ca;vec3 a=vec3(texture(tL,u+cd).r,texture(tL,u).g,texture(tL,u-cd).b);vec3 gl=vec3(texture(tG,u+cd).r,texture(tG,u).g,texture(tG,u-cd).b);
  float oc=texture(tL,u).a;vec3 bb=texture(b1,v).rgb+texture(b2,v).rgb;float sm=1.-exp(-max(Dy.a,0.)*1.1);a=mix(a,vec3(.09,.085,.10)+bb*.22+a*.35,sm*.8*(1.-.6*oc*oc));vec3 c=a+sq(gl)*(1.-.72*oc*oc)+flame(texture(dye,u))*(1.-.82*oc*oc)+(texture(b1,v).rgb*.36+texture(b2,v).rgb*.46)*(1.-.5*oc*oc)*bl;vec2 q=v-.5;c*=1.-.62*smoothstep(.32,.9,length(q*vec2(1.,1.1)));c=mix(c,vec3(.55,.02,.04)*(.6+c),hurt*smoothstep(.2,.75,length(q)));
  c=mix(c,.72+.28*(1.-exp(-(c-.72)*1.6)),step(.72,c));float mx=max(c.r,max(c.g,c.b));c+=.0*mx;c+=(h(v*r)-.5)*.02;o=vec4(c,1.);}`);
+// 블렌더에서 구운 불길, 연기, 돌조각. 한 칸에 R=불의 온도 G=빛 받은 연기 B=불투명도. m: x=칸 번호 y=불 세기 z=연기 양 w=캐릭터 앞(1) 또는 뒤(0)
+const PK=prog(`layout(location=0)in vec2 p;layout(location=1)in vec2 q;layout(location=2)in vec4 c;layout(location=3)in vec4 m;out vec2 v;out vec4 k;out vec4 z;void main(){v=q;k=c;z=m;gl_Position=vec4(p.x/640.-1.,1.-p.y/360.,0,1);}`,`in vec2 v;in vec4 k,z;out vec4 o;uniform sampler2D tb,tC,tD;uniform vec2 gr,res;
+vec3 fr(float i,float l){vec2 c=vec2(mod(i,gr.x),floor(i/gr.x));vec2 u=clamp(vec2(v.x*.5+.5,.5-v.y*.5),.012,.988);vec2 w=(c+u)/gr;w.y/=3.;return vec3(textureLod(tb,w,l).r,textureLod(tb,w+vec2(0,1./3.),l).r,textureLod(tb,w+vec2(0,2./3.),l).r);}
+void main(){float f=min(z.x,gr.x*gr.y-1.),a=floor(f);float N=gr.x*gr.y-1.;vec3 s=mix(fr(a,0.),fr(min(a+1.,N),0.),f-a);vec3 b=fr(a,4.);
+ float hi=max(0.,s.r-b.r);float x=max(0.,s.r*s.r*4.-b.r*b.r*.9+hi*hi*1.6)*z.y,al=clamp(s.b*z.z,0.,1.);float w=max(0.,x-.75);vec3 fire=k.rgb*(x*1.05+x*x*.35)+mix(k.rgb,vec3(1.,.86,.62),.6)*w*w*.55;
+ vec3 sm=s.g*z.z*(vec3(.17,.165,.20)*k.a+k.rgb*min(b.r*b.r*.7*z.y,.16));
+ vec2 u=gl_FragCoord.xy/res;float key=texture(tC,u).a*step(.5,texture(tD,u).b/max(texture(tD,u).a,.001));float m=mix(1.-.86*key,1.,z.w);o=vec4((fire+sm)*m,al*m);}`);
 // ---------- 그리는 판 ----------
 const tex=(w,h,f)=>{const t=g.createTexture();g.bindTexture(g.TEXTURE_2D,t);if(f)g.texImage2D(g.TEXTURE_2D,0,g.RGBA16F,w,h,0,g.RGBA,g.HALF_FLOAT,null);else g.texImage2D(g.TEXTURE_2D,0,g.RGBA,w,h,0,g.RGBA,g.UNSIGNED_BYTE,null);for(const k of[g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(g.TEXTURE_2D,k,g.CLAMP_TO_EDGE);for(const k of[g.TEXTURE_MIN_FILTER,g.TEXTURE_MAG_FILTER])g.texParameteri(g.TEXTURE_2D,k,g.LINEAR);return t};
 const fbo=(w,h,n=1,f=0)=>{const F=g.createFramebuffer(),t=[];g.bindFramebuffer(g.FRAMEBUFFER,F);for(let i=0;i<n;i++){t.push(tex(w,h,f));g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0+i,g.TEXTURE_2D,t[i],0)}g.drawBuffers(t.map((_,i)=>g.COLOR_ATTACHMENT0+i));return{F,t,w,h}};
-const hd=HDR?1:0,Fs=fbo(W,H,2),Fsh=fbo(640,360),Fl=fbo(W,H,1,hd),Fg=fbo(W,H,1,hd),B1=fbo(320,180,1,hd),B1b=fbo(320,180,1,hd),B2=fbo(160,90,1,hd),B2b=fbo(160,90,1,hd);
-const bind=(F,clear=1)=>{g.bindFramebuffer(g.FRAMEBUFFER,F?F.F:null);g.viewport(0,0,F?F.w:W,F?F.h:H);if(clear&&F){g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT)}};
+const hd=HDR?1:0,Fs=fbo(W*SS,H*SS,2),Fsh=fbo(640,360),Fl=fbo(W*SS,H*SS,1,hd),Fg=fbo(W*SS,H*SS,1,hd),B1=fbo(320,180,1,hd),B1b=fbo(320,180,1,hd),B2=fbo(160,90,1,hd),B2b=fbo(160,90,1,hd);
+const bind=(F,clear=1)=>{g.bindFramebuffer(g.FRAMEBUFFER,F?F.F:null);g.viewport(0,0,F?F.w:W*SS,F?F.h:H*SS);if(clear&&F){g.clearColor(0,0,0,0);g.clear(g.COLOR_BUFFER_BIT)}};
 const vao=[],buf=[];for(let i=0;i<3;i++){vao[i]=g.createVertexArray();buf[i]=g.createBuffer();g.bindVertexArray(vao[i]);g.bindBuffer(g.ARRAY_BUFFER,buf[i]);if(i==0){g.enableVertexAttribArray(0);g.vertexAttribPointer(0,4,g.FLOAT,false,0,0)}if(i==1){g.bufferData(g.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),g.STATIC_DRAW);g.enableVertexAttribArray(0);g.vertexAttribPointer(0,2,g.FLOAT,false,0,0)}if(i==2)[[0,2,0],[1,2,8],[2,4,16],[3,4,32]].forEach(([l,n,o])=>{g.enableVertexAttribArray(l);g.vertexAttribPointer(l,n,g.FLOAT,false,48,o)})}
 const quad=()=>{g.bindVertexArray(vao[1]);g.drawArrays(g.TRIANGLES,0,3)};const unit=(p,o)=>{let i=0;for(const k in o){g.activeTexture(g.TEXTURE0+i);g.bindTexture(g.TEXTURE_2D,o[k]);g.uniform1i(p.u(k),i++)}g.activeTexture(g.TEXTURE0)};
 const T={};async function load(IMG){g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);for(const n in IMG){const i=new Image();i.src=IMG[n].src;await i.decode();const w=i.width,h=i.height,k=IMG[n].k,c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(i,0,0);const d=x.getImageData(0,0,w,h).data,st=IMG[n].st||16,cells=[];
