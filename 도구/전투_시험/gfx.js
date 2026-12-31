@@ -12,9 +12,9 @@ const FSV='layout(location=0)in vec2 a;out vec2 v;void main(){v=a*.5+.5;gl_Posit
 const VS2=`layout(location=0)in vec4 a;out vec2 v;void main(){v=a.zw;gl_Position=vec4(a.x/640.-1.,1.-a.y/360.,0,1);}`;
 // ds: x=사라진 정도 y=무늬 z=빛나는 몸의 세기(PG)
 const DS=`uniform vec4 ds;float burn(vec2 v,out float e){if(ds.x<=0.){e=0.;return 1.;}float q=fbm(v*7.+ds.y)*1.15;e=smoothstep(ds.x+.13,ds.x+.01,q)*step(ds.x,q);return smoothstep(ds.x-.01,ds.x+.02,q);}`;
-const PM=prog(VS2,`in vec2 v;uniform sampler2D t;uniform vec4 tint;uniform vec4 lit;layout(location=0)out vec4 o;layout(location=1)out vec4 d;
+const PM=prog(VS2,`in vec2 v;uniform float cy;uniform sampler2D t;uniform vec4 tint;uniform vec4 lit;layout(location=0)out vec4 o;layout(location=1)out vec4 d;
 ${NOISE}${DS}
-void main(){vec4 c=texture(t,v);float e,k=burn(v,e);c.a*=k;c.rgb*=1.-.8*e;o=vec4(mix(c.rgb,tint.rgb,tint.a)*c.a,c.a);d=vec4(lit.rgb*c.a,c.a);}`);
+void main(){if(cy>0.&&720.-gl_FragCoord.y/${SS.toFixed(2)}>cy+3.*sin(gl_FragCoord.x*.11)+2.*sin(gl_FragCoord.x*.23))discard;vec4 c=texture(t,v);float e,k=burn(v,e);c.a*=k;c.rgb*=1.-.8*e;o=vec4(mix(c.rgb,tint.rgb,tint.a)*c.a,c.a);d=vec4(lit.rgb*c.a,c.a);}`);
 const PG=prog(VS2,`in vec2 v;uniform sampler2D t;uniform vec4 col;out vec4 o;
 ${NOISE}${DS}
 void main(){float e,k=burn(v,e);o=col*texture(t,v).a*k*(ds.z+e*3.2);}`);
@@ -95,6 +95,26 @@ void main(){float f=min(z.x,gr.x*gr.y-1.),a=floor(f);float N=gr.x*gr.y-1.;vec3 s
  float hi=max(0.,s.r-b.r);float x=max(0.,s.r*s.r*4.-b.r*b.r*.9+hi*hi*1.6)*z.y,al=clamp(s.b*z.z,0.,1.);float w=max(0.,x-.75);vec3 fire=k.rgb*(x*1.05+x*x*.35)+mix(k.rgb,vec3(1.,.86,.62),.6)*w*w*.55;
  vec3 sm=s.g*z.z*(vec3(.17,.165,.20)*k.a+k.rgb*min(b.r*b.r*.7*z.y,.16));
  vec2 u=gl_FragCoord.xy/res;float key=texture(tC,u).a*step(.5,texture(tD,u).b/max(texture(tD,u).a,.001));float m=mix(1.-.86*key,1.,z.w);o=vec4((fire+sm)*m,al*m);}`);
+// 참격 스미어와 어둠. m: x=종류 y=시간 z=씨앗 w=모양. 검은 몸통은 가리고 날 끝만 빛난다
+const PS=prog(`layout(location=0)in vec2 p;layout(location=1)in vec2 q;layout(location=2)in vec4 c;layout(location=3)in vec4 m;out vec2 v;out vec4 k;out vec4 z;void main(){v=q;k=c;z=m;gl_Position=vec4(p.x/640.-1.,1.-p.y/360.,0,1);}`,`in vec2 v;in vec4 k,z;out vec4 o;uniform sampler2D tC,tD;uniform vec2 res;uniform vec3 hero;uniform float time;
+${NOISE}
+void main(){int T=int(z.x+.5),S=int(z.w+.5);float t=z.y,sd=z.z;vec2 u=gl_FragCoord.xy/res;vec4 D=texture(tD,u);float key=texture(tC,u).a*step(.5,D.b/max(D.a,.001));vec2 hq=(vec2(u.x,1.-u.y)*vec2(1280.,720.)-hero.xy)/hero.z;float hm=1.-.9*key*smoothstep(1.,.8,length(hq*vec2(1.5,1.)));
+ if(T==0){float x=v.x,Y=v.y*.5+.5;float hd=1.-pow(1.-clamp(t/.14,0.,1.),3.),tl=pow(clamp((t-.20)/.80,0.,1.),.8);
+  if(x>hd)discard;Y+=(n(vec2(x*6.+sd,Y*3.))-.5)*.10;
+  float ed=mix(1.,.94,n(vec2(x*30.+sd,3.)))*smoothstep(-.02,.16,hd-x+(1.-hd)*.02)+smoothstep(.97,1.,hd)*0.;ed=max(ed,smoothstep(.9,1.,hd)*.96);if(S==0){float xx=x*6.+n(vec2(x*4.,sd))*1.3+sd,a=fract(xx),b=h(vec2(floor(xx),sd));ed*=1.-(.38+.42*b)*pow(1.-abs(a*2.-1.),.8)*smoothstep(0.,.10,x)*smoothstep(1.,.9,x);}
+  float d=ed-Y;if(d<0.)discard;
+  float body,hot,mid;
+  if(S==4){float q=1e3;for(int i=0;i<4;i++){float f=float(i);q=min(q,abs(Y-.5-.42*sin(x*(5.+f*1.7)+f*2.1+sd))*(1.+f*.25));}float fr=n(vec2(x*9.+sd,sd));body=smoothstep(.10,.03,q)*smoothstep(tl*1.25-.12,tl*1.25,fr*.5+x*.6);hot=smoothstep(.04,.0,q)*(1.-t)*.42*n(vec2(x*12.,sd));mid=.75*smoothstep(.12,.04,q);}
+  else{float fib=n(vec2(Y*(S==2?7.:15.)+sd,x*2.+sd))*.62+.38*n(vec2(Y*46.+sd,x*4.));fib=(fib-.5)*(S==2?1.5:2.3)+.5;float dr=S==2?1.15*pow(n(vec2(x*17.+sd,1.)),2.)*(1.+t):0.;
+   float q=fib+.75*(1.-d)+.42*x+dr-mix(S==2?.98:S==0?.72:.98,2.7,tl);body=smoothstep(0.,S==2?.06:.22,q);
+   hot=exp(-d*(S==3?9.:20.))*(1.-smoothstep(.12,.62,t));mid=exp(-d*4.2)*(1.-t*.75)*(.55+.9*fib);
+   if(S==2){hot*=.55;mid=mid*.9+.5*smoothstep(.10,.0,abs(q-.12))*(1.-t);}
+   if(S==3)mid+=.8*step(.86,fract(x*13.))*step(.25,Y)*(1.-t);}
+  float hx=smoothstep(hd-.85,hd-.05,x+.12*n(vec2(x*8.,sd)));if(S!=4){hot*=.12+hx;mid*=.35+.65*hx;}vec3 c=vec3(.012,.008,.016)+k.rgb*mid*1.35+mix(k.rgb,vec3(1.),.72)*hot*2.4;float a=body*k.a;o=vec4(c*a,a*.95)*mix(1.,hm,.75);return;}
+ // 어둠: 바닥에서 부풀어 적을 덮는 검은 덩어리. t=퍼진 정도
+ if(T==1){float r=length(v);vec2 q=v/max(r,.001);float w=n(q*2.2+sd+vec2(0.,time*.03))*.55+n(q*5.+sd-vec2(time*.05,0.))*.30+n(v*7.+vec2(sd,-time*.06))*.15;float sp=pow(n(q*7.+sd+vec2(time*.02,-time*.03)),3.);float R=t*(.42+.38*w+.62*sp);float a=smoothstep(R,R*.55,r)*k.a;a*=smoothstep(-.02,.25,a+.5*fbm(v*6.+vec2(sd,-time*.05))-.12);float rim=smoothstep(R*.55,R*.95,r)*a;float vein=pow(max(0.,1.-abs(fbm(v*3.2+vec2(sd,-time*.035))-.42)*9.),3.);o=vec4((vec3(.010,.007,.015)+k.rgb*(rim*.10+vein*.16*z.w))*a,a*.97)*hm;return;}
+ // 금화와 촛농 방울
+ {float r=length(v);if(r>1.)discard;float e=smoothstep(.72,.9,r);vec3 c=k.rgb*mix(1.,.45,e)*(.7+.5*step(v.y+v.x*.4,.1));o=vec4(c,1.)*k.a;}}`);
 // ---------- 그리는 판 ----------
 const tex=(w,h,f)=>{const t=g.createTexture();g.bindTexture(g.TEXTURE_2D,t);if(f)g.texImage2D(g.TEXTURE_2D,0,g.RGBA16F,w,h,0,g.RGBA,g.HALF_FLOAT,null);else g.texImage2D(g.TEXTURE_2D,0,g.RGBA,w,h,0,g.RGBA,g.UNSIGNED_BYTE,null);for(const k of[g.TEXTURE_WRAP_S,g.TEXTURE_WRAP_T])g.texParameteri(g.TEXTURE_2D,k,g.CLAMP_TO_EDGE);for(const k of[g.TEXTURE_MIN_FILTER,g.TEXTURE_MAG_FILTER])g.texParameteri(g.TEXTURE_2D,k,g.LINEAR);return t};
 const fbo=(w,h,n=1,f=0)=>{const F=g.createFramebuffer(),t=[];g.bindFramebuffer(g.FRAMEBUFFER,F);for(let i=0;i<n;i++){t.push(tex(w,h,f));g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0+i,g.TEXTURE_2D,t[i],0)}g.drawBuffers(t.map((_,i)=>g.COLOR_ATTACHMENT0+i));return{F,t,w,h}};
