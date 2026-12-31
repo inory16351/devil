@@ -13,7 +13,7 @@ namespace Pact.EditorTools
     {
         void OnPreprocessTexture()
         {
-            if (!assetPath.Contains("Resources/Art/")) return; var t = (TextureImporter)assetImporter; bool fx = Path.GetFileName(assetPath).StartsWith("fw_"), bg = Path.GetFileName(assetPath).StartsWith("bg_"); t.textureType = TextureImporterType.Default; t.npotScale = TextureImporterNPOTScale.None; t.sRGBTexture = false; t.alphaIsTransparency = !fx; t.mipmapEnabled = !fx && !bg; t.wrapModeU = bg ? TextureWrapMode.Repeat : TextureWrapMode.Clamp; t.wrapModeV = TextureWrapMode.Clamp; t.filterMode = fx || bg ? FilterMode.Bilinear : FilterMode.Trilinear; t.maxTextureSize = 4096; t.textureCompression = fx ? TextureImporterCompression.Uncompressed : TextureImporterCompression.CompressedHQ;
+            bool hub = assetPath.Contains("Resources/Hub/"); if (!hub && !assetPath.Contains("Resources/Art/")) return; var t = (TextureImporter)assetImporter; bool fx = Path.GetFileName(assetPath).StartsWith("fw_"), bg = !hub && Path.GetFileName(assetPath).StartsWith("bg_"); t.textureType = TextureImporterType.Default; t.npotScale = TextureImporterNPOTScale.None; t.sRGBTexture = false; t.alphaIsTransparency = !fx; t.mipmapEnabled = !fx && !bg; t.wrapModeU = bg ? TextureWrapMode.Repeat : TextureWrapMode.Clamp; t.wrapModeV = TextureWrapMode.Clamp; t.filterMode = fx || bg ? FilterMode.Bilinear : FilterMode.Trilinear; t.maxTextureSize = 4096; t.textureCompression = fx ? TextureImporterCompression.Uncompressed : TextureImporterCompression.CompressedHQ;
         }
     }
     public static class ProjectBuilder
@@ -30,7 +30,7 @@ namespace Pact.EditorTools
         public static void Linux() => Build(BuildTarget.StandaloneLinux64, "Build/Linux/DevilPact");
         static void Build(BuildTarget t, string path)
         {
-            if (!File.Exists(ScenePath)) Setup(); var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = path, target = t, targetGroup = BuildTargetGroup.Standalone }); Debug.Log($"빌드 결과 {r.summary.result} 오류 {r.summary.totalErrors} 크기 {r.summary.totalSize / 1048576}MB"); if (Application.isBatchMode && r.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
+            if (!File.Exists(ScenePath)) Setup(); var r = BuildPipeline.BuildPlayer(new BuildPlayerOptions { scenes = new[] { ScenePath }, locationPathName = path, target = t, targetGroup = BuildTargetGroup.Standalone, options = BuildOptions.CompressWithLz4HC }); Debug.Log($"빌드 결과 {r.summary.result} 오류 {r.summary.totalErrors} 크기 {r.summary.totalSize / 1048576}MB"); if (Application.isBatchMode && r.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
         }
     }
 }

@@ -9,7 +9,8 @@ namespace Pact
     public sealed class Draw
     {
         public const float W = 1280, H = 720, ST = .7578425f, CT = .6524375f, Dist = 1080, CY = 392, BaseZoom = .54f;
-        public float CamX, CamZ, Zoom = BaseZoom, OffX, OffY; public CommandBuffer Cmd;
+        public float CamX, CamZ, Zoom = BaseZoom, OffX, OffY; public CommandBuffer Cmd; /// 은신처처럼 다른 카메라를 쓸 때 끼운다
+        public Func<float, float, float, Vector3> Map;
         readonly List<Mesh> pool = new List<Mesh>(); int used; readonly List<Vector3> pos = new List<Vector3>(); readonly List<Vector2> uv = new List<Vector2>(); readonly List<Vector4> col = new List<Vector4>(), par = new List<Vector4>(); readonly List<int> tri = new List<int>();
         readonly List<Vector3> qp = new List<Vector3>(); readonly List<Vector2> qu = new List<Vector2>(); readonly List<Vector4> qc = new List<Vector4>(), qm = new List<Vector4>(); readonly List<int> qi = new List<int>();
         public readonly MaterialPropertyBlock Block = new MaterialPropertyBlock();
@@ -19,7 +20,7 @@ namespace Pact
 
         /// <summary>땅 위의 점을 화면 좌표로 바꾼다. z는 그 자리의 배율이다.</summary>
         public Vector3 Proj(float x, float y, float z)
-        { float dx = x - CamX, dz = z - CamZ, s = Dist / (Dist + dz * CT - y * ST) * Zoom; return new Vector3(640 + dx * s + OffX, CY - (dz * ST + y * CT) * s + OffY, s); }
+        { if (Map != null) return Map(x, y, z); float dx = x - CamX, dz = z - CamZ, s = Dist / (Dist + dz * CT - y * ST) * Zoom; return new Vector3(640 + dx * s + OffX, CY - (dz * ST + y * CT) * s + OffY, s); }
 
         /// <summary>그림을 촘촘한 격자로 나누고 점마다 fn으로 옮겨 그린다.</summary>
         public void Sprite(string name, Func<Vector2, Vector2> fn, Material mat, int pass)

@@ -57,7 +57,7 @@ namespace Pact
         public readonly HeroBody P = new HeroBody(); public List<Foe> Foes = new List<Foe>(); public List<Mark> Marks = new List<Mark>(); public List<Shot> Shots = new List<Shot>();
         public readonly HeroStat Hero; public readonly DepthStat Depth; public readonly DemonKind Kind; public readonly int[] Ranks; public readonly int Branch, Region, PotionMax;
         public Room Room; public List<List<RoomNode>> Map; public int Layer, Lane; public double RunSeed; public RoomNode Node => Map[Layer][Lane]; public RunResult Result = new RunResult();
-        public double InputX, InputZ; public int Frame, Freeze; public double Slow, SlowTo = 1, TimeScale = 1; public double Open, Passing; public bool HubUsed;
+        public double InputX, InputZ; public int Frame, Freeze; public double Slow, SlowTo = 1, TimeScale = 1; public double Open, Passing; public bool HubUsed; public readonly List<int> Trail = new List<int> { 0 }; // 지나온 길
 
         // 화면에 알리는 이벤트
         public event Action<FxEvent> OnFx; public event Action<FormEvent> OnForm; public event Action<string, double> OnSound; public event Action<double, double, double> OnShake; public event Action<double, double, double> OnZoom;
@@ -118,9 +118,11 @@ namespace Pact
         void Pass()
         {
             Passing++;
-            if (Passing == 26) { if (Layer == Map.Count - 1) { Finish(true); return; } Lane = Node.To[Math.Min(nextLane, Node.To.Count - 1)]; Layer++; Enter(); }
-            if (Passing > 60) Passing = 0;
+            if (Passing == 26) { if (Layer == Map.Count - 1) { Finish(true); return; } Lane = Node.To[Math.Min(nextLane, Node.To.Count - 1)]; Layer++; Trail.Add(Lane); Enter(); }
+            if (Passing > 104) Passing = 0;
         }
+        /// <summary>던전을 포기한다. 모은 조각과 기록을 모두 잃는다.</summary>
+        public void Abandon() { over = true; Result = new RunResult { Finished = true }; }
         void Finish(bool won) { if (over) return; over = true; if (!won) Result.Soul /= 2; Result.Won = won; Result.Finished = true; }
         void Heal(int n) { if (P.Hp >= P.Max) return; P.Hp = Math.Min(P.Max, P.Hp + n); OnLight?.Invoke(Tone.Danger, .8); OnSound?.Invoke("heal", 1); }
         void Fallen()

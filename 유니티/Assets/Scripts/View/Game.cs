@@ -1,4 +1,7 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
 using System.IO;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -12,41 +15,80 @@ namespace Pact
         static readonly string[] Regions = { "안식", "심판", "수명", "기록" }, Growth = { "계약 직후", "중간", "완성" };
         static readonly int[][] Ranks = { new int[10], new[] { 1, 1, 1, 1, 0, 0, 0, 0, 0, 0 }, new[] { 3, 3, 1, 3, 3, 3, 1, 3, 3, 1 } };
         static HeroGrowth Grown(int g) => g == 0 ? new HeroGrowth() : g == 1 ? new HeroGrowth { Will = 2, Dodge = 2, Parry = 2, React = 2, Dash = 1, Evade = 2, Life = 2 } : new HeroGrowth { Will = 6, Dodge = 5, Parry = 5, React = 5, Dash = 2, Evade = 5, Life = 5 };
-        Battle battle; BattleView view; Sound sound; Canvas menu, pause; Text resultText; GameObject firstButton; float acc, endT; int demon, region, stage = 1, grown; bool auto; int autoN; string shotDir; int shotEvery; float seedArg = -1; bool shotDemon; Pilot pilot;
+        Battle battle; BattleView view; Sound sound; Screens screens; Canvas menu, pause, chart; RunChart map; Text resultText; float acc, endT, mapHold; int demon, region, stage = 1, grown; bool auto, practice; int autoN; string shotDir, tourDir; int shotEvery, monkey; float seedArg = -1; bool shotDemon; Pilot pilot;
 
         void Awake()
         {
-            Application.targetFrameRate = 120; QualitySettings.vSyncCount = 1; Art.Load(); sound = new Sound(gameObject); Args(); if (EventSystem.current == null) { var e = new GameObject("EventSystem"); e.AddComponent<EventSystem>(); e.AddComponent<StandaloneInputModule>(); }
-            BuildMenu(); if (auto) StartRun();
+            Application.targetFrameRate = 120; QualitySettings.vSyncCount = 1; Art.Load(); Options.Load(); sound = new Sound(gameObject); Args(); if (EventSystem.current == null) { var e = new GameObject("EventSystem"); e.AddComponent<EventSystem>(); e.AddComponent<StandaloneInputModule>(); }
+            if (tourDir != null || monkey > 0) PlayerPrefs.DeleteAll(); chart = Ui.Canvas("지도", 3); map = Shape.New<RunChart>(Ui.Stage(chart), 0, 0, 1280, 720); chart.gameObject.SetActive(false); BuildMenu(); Show(menu, false); screens = new Screens(sound, Mathf.Clamp(Screen.height, 720, 1440), tourDir != null || monkey > 0 ? 5 : 0) { Practice = () => { practice = true; screens.Visible = false; Show(menu, true); } }; screens.Fight = b => { practice = false; Begin(b); };
+            if (auto) StartRun(); else { screens.Start(); if (tourDir != null) StartCoroutine(Tour()); else if (monkey > 0) StartCoroutine(Monkey()); }
         }
-        // 화면 없이 확인할 때 쓰는 실행 인자: -auto -demon 0 -region 1 -grown 2 -shots 폴더 -every 30 -frames 1800
+        // 화면 없이 확인할 때 쓰는 실행 인자: -auto -demon 0 -region 1 -grown 2 -shots 폴더 -every 30 -frames 1800, 화면 훑기는 -tour 폴더, 단추를 아무거나 누르는 시험은 -monkey 횟수
         void Args()
         {
             var a = Environment.GetCommandLineArgs(); string V(string k) { int i = Array.IndexOf(a, k); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; } int N(string k, int d) => int.TryParse(V(k), out var n) ? n : d;
-            auto = Array.IndexOf(a, "-auto") >= 0; demon = N("-demon", 0); region = N("-region", 0); stage = N("-stage", 1); grown = N("-grown", 0); shotDir = V("-shots"); shotEvery = N("-every", 30); autoN = N("-frames", 1800); seedArg = N("-seed", -1); shotDemon = Array.IndexOf(a, "-demonshots") >= 0; // 악마가 나와 있는 장면만 찍는다
+            auto = Array.IndexOf(a, "-auto") >= 0; demon = N("-demon", 0); region = N("-region", 0); stage = N("-stage", 1); grown = N("-grown", 0); shotDir = V("-shots"); shotEvery = N("-every", 30); autoN = N("-frames", 1800); seedArg = N("-seed", -1); shotDemon = Array.IndexOf(a, "-demonshots") >= 0; tourDir = V("-tour"); monkey = N("-monkey", 0); // demonshots: 악마가 나와 있는 장면만 찍는다
         }
-        void StartRun()
+        void StartRun() { practice = true; Begin(new Battle((DemonKind)demon, Ranks[grown], 0, Grown(grown), region, stage, seedArg >= 0 ? seedArg : UnityEngine.Random.value * 9000 + 1)); }
+        void Begin(Battle b)
         {
-            view?.Dispose(); battle = new Battle((DemonKind)demon, Ranks[grown], 0, Grown(grown), region, stage, seedArg >= 0 ? seedArg : UnityEngine.Random.value * 9000 + 1); view = new BattleView(battle, sound, auto ? 720 : Mathf.Clamp(Screen.height, 720, 1440)); pilot = auto ? new Pilot(7) : null; battle.Begin(); Show(menu, false); acc = 0; endT = 0; Show(pause, false);
+            view?.Dispose(); battle = b; view = new BattleView(battle, sound, auto ? 720 : Mathf.Clamp(Screen.height, 720, 1440)); pilot = auto ? new Pilot(7) : null; map.B = battle; map.Proj = view.Project; battle.Begin(); Show(menu, false); Show(pause, false); chart.gameObject.SetActive(true); acc = 0; endT = 0;
         }
+        void End(string msg) { var r = battle.Result; view.Dispose(); view = null; battle = null; map.B = null; chart.gameObject.SetActive(false); Show(pause, false); acc = 0; if (practice) { resultText.text = msg; Show(menu, true); } else screens.Finished(r); }
         void Update()
         {
-            if (battle == null) return;
+            bool esc = Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton7); if (battle == null) { if (tourDir == null && monkey == 0) Outside(esc); return; }
             if (auto) { AutoStep(); return; }
-            if (battle.Result.Finished) { endT += Time.unscaledDeltaTime; if (endT > 1.6f) ToMenu(battle.Result.Won ? $"보스를 쓰러뜨리고 돌아왔다. 영혼 {battle.Result.Soul}개를 얻었다." : $"쓰러졌다. 영혼 {battle.Result.Soul}개만 건졌다."); return; }
-            if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton7)) Show(pause, !Paused); if (Paused) return;
+            if (battle.Result.Finished) { endT += Time.unscaledDeltaTime; if (endT > 1.6f) End(battle.Result.Won ? $"보스를 쓰러뜨리고 돌아왔다. 영혼 {battle.Result.Soul}개를 얻었다." : $"쓰러졌다. 영혼 {battle.Result.Soul}개만 건졌다."); return; }
+            if (esc) Show(pause, !Paused); if (Paused) return;
             if (Input.GetKeyDown(KeyCode.J) || Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.JoystickButton2)) battle.PressParry(); if (Input.GetKeyDown(KeyCode.K) || Input.GetKeyDown(KeyCode.Space) || Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.JoystickButton0)) battle.PressDodge();
-            acc += Mathf.Min(.1f, Time.unscaledDeltaTime) * 60; bool any = false; while (acc >= 1) { acc -= 1; battle.InputX = Input.GetAxisRaw("Horizontal"); battle.InputZ = Input.GetAxisRaw("Vertical"); view.Step(); any = true; if (battle.Result.Finished) break; } if (any) view.Render();
+            acc += Mathf.Min(.1f, Time.unscaledDeltaTime) * 60; bool any = false; while (acc >= 1) { acc -= 1; battle.InputX = Input.GetAxisRaw("Horizontal"); battle.InputZ = Input.GetAxisRaw("Vertical"); view.Step(); any = true; if (battle.Result.Finished) break; } if (any) { view.Render(); Chart(Input.GetKey(KeyCode.Tab) || Input.GetKey(KeyCode.M) || Input.GetKey(KeyCode.JoystickButton3)); }
+        }
+        /// <summary>방을 옮기는 동안, 그리고 지도를 누르고 있는 동안 갈림길을 보여 준다.</summary>
+        void Chart(bool hold) { float p = (float)battle.Passing; mapHold = Mathf.MoveTowards(mapHold, hold ? 1 : 0, .15f); map.Alpha = Mathf.Max(mapHold, p > 0 ? Mathf.Clamp01(p < 27 ? p / 18 : (104 - p) / 16) : 0); map.SetVerticesDirty(); }
+        /// <summary>전투 밖의 화면을 60분의 1초 단위로 움직인다.</summary>
+        void Outside(bool esc)
+        {
+            if (!screens.Visible) { if (esc) { Show(menu, false); screens.Show("타이틀"); } return; } if (esc || Input.GetKeyDown(KeyCode.JoystickButton1)) { screens.Back(); return; }
+            if (screens.Now == "집" && (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.JoystickButton0))) { screens.View.Use(); return; } if (screens.Now == "대화" && (Input.GetMouseButtonDown(0) || Input.GetKeyDown(KeyCode.Return))) screens.SkipSpin();
+            acc += Mathf.Min(.1f, Time.unscaledDeltaTime) * 60; bool any = false; while (acc >= 1) { acc -= 1; screens.Step(Input.GetAxisRaw("Horizontal"), -Input.GetAxisRaw("Vertical")); any = true; } if (any) screens.Render();
         }
         int autoF; void AutoStep()
         {
             for (int i = 0; i < shotEvery && autoF < autoN; i++, autoF++) { pilot.Drive(battle); view.Step(); }
-            if (!shotDemon || view.DemonOut) view.Render(); if (shotDir != null && (!shotDemon || view.DemonOut)) { Directory.CreateDirectory(shotDir); var o = RenderTexture.active; RenderTexture.active = view.Out; var t = new Texture2D(view.Out.width, view.Out.height, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, t.width, t.height), 0, 0); RenderTexture.active = o; File.WriteAllBytes(Path.Combine(shotDir, $"{autoF:00000}.png"), t.EncodeToPNG()); Destroy(t); }
+            Chart(false); if (!shotDemon || view.DemonOut) view.Render(); if (shotDir != null && (!shotDemon || view.DemonOut)) { Directory.CreateDirectory(shotDir); var o = RenderTexture.active; RenderTexture.active = view.Out; var t = new Texture2D(view.Out.width, view.Out.height, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, t.width, t.height), 0, 0); RenderTexture.active = o; File.WriteAllBytes(Path.Combine(shotDir, $"{autoF:00000}.png"), t.EncodeToPNG()); Destroy(t); }
             if (autoF >= autoN || battle.Result.Finished) { Debug.Log($"자동 진행 끝: {autoF}프레임, 처치 {battle.Result.Kills}, 맞음 {battle.Result.Hits}, 완벽 {battle.Perfects}, 방 {battle.Layer}, 이김 {battle.Result.Won}"); Application.Quit(); }
         }
-        void OnRenderImage(RenderTexture s, RenderTexture d) { if (view != null && battle != null) Graphics.Blit(view.Out, d); else Graphics.Blit(s, d); }
+
+        // ---------- 화면 시험 ----------
+        static Texture2D Grab() { RenderTexture.active = null; var t = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0); t.Apply(); return t; }
+        IEnumerator Shot(string n, int steps = 40, float dx = 0, float dy = 0)
+        {
+            for (int i = 0; i < steps; i++) screens.Step(dx, dy); screens.Render(); for (int i = 0; i < 20; i++) screens.Render(); yield return new WaitForEndOfFrame(); var bad = screens.Check(); if (bad != "") Debug.LogError("화면 점검 " + n + " " + bad); Directory.CreateDirectory(tourDir); var t = Grab(); File.WriteAllBytes(Path.Combine(tourDir, n + ".png"), t.EncodeToPNG()); Destroy(t); yield return null;
+        }
+        SaveData Sample(int lv, int d) => lv == 0 ? new SaveData { Demon = d } : lv == 1 ? new SaveData { Demon = d, Day = 9, ContractDays = 9, Soul = 420, Er = 38, Su = 32, Memory = 5, Progress = 120, Nodes = new[] { 2, 1, 1, 1, 1, 0, 0, 0, 0, 0 }, Hero = Grown(1), Opened = new[] { 3, 1, 0, 0 }, Pick = new[] { 3, 1, 1, 1 }, Up = true, Lies = new List<string> { "7|허기|내 손가락에는 독이 있어." } } : new SaveData { Demon = d, Day = 24, ContractDays = 20, Soul = 900, Er = 82, Su = 64, Memory = 11, Progress = 900, Nodes = new[] { 3, 3, 1, 3, 2, 3, 1, 1, 0, 0 }, Hero = Grown(1), Opened = new[] { 5, 4, 3, 1 }, Pick = new[] { 5, 4, 3, 1 }, Up = true, HasRun = true, RunHits = 6, RunOk = true, Promise = "사냥", PromiseDue = 25, Legacy = "도박", Prep = true };
+        IEnumerator Tour()
+        {
+            while (!UnityEngine.Rendering.SplashScreen.isFinished) yield return null; yield return null; screens.Show("타이틀"); yield return Shot("00_타이틀"); int k = 1; screens.Use(Sample(0, 0)); screens.Show("집"); yield return Shot("01_집", 90, -1, .5f); foreach (int lv in new[] { 1, 2 }) { int d = lv == 1 ? demon : (demon + 2) % 5; screens.Use(Sample(lv, d)); foreach (var n in new[] { "집", "악마", "제단", "명상", "공방", "기억", "침실", "출발", "식탁", "설정", "부름" }) { if (n == "집") screens.View.Goto(lv == 1 ? "제단" : "명상"); screens.Show(n); yield return Shot($"{++k:00}_{lv}_{n}", 80); } }
+            screens.Use(Sample(2, demon)); screens.Show("악마"); screens.Choices.First(b => b.GetComponentInChildren<Text>()?.text.StartsWith("설득") == true).onClick.Invoke(); yield return Shot("40_대화"); screens.Choices[0].onClick.Invoke(); yield return Shot("41_고름"); screens.Choices.Last().onClick.Invoke(); yield return Shot("42_돌림", 60); yield return Shot("43_결과", 150);
+            var g = Sample(2, 3); g.Er = 100; screens.Use(g); screens.Show("집"); yield return Shot("44_마지막"); g = Sample(1, demon); screens.Use(g); screens.Hub.Dive(0); screens.Finished(new RunResult { Won = true, Soul = 160, Kills = 48, Hits = 6, Memory = 1, Altar = 1 }); yield return Shot("45_새악마"); screens.Choices[2].onClick.Invoke(); yield return Shot("46_귀환"); g = Sample(2, 4); g.Er = 90; screens.Use(g); screens.Show("끝"); yield return Shot("47_끝");
+            screens.Visible = false; Begin(new Battle(DemonKind.Grudge, Ranks[1], 0, Grown(1), 0, 1, 77)); pilot = new Pilot(7); int shot = 0; for (int f = 0; f < 9000 && shot < 2 && !battle.Result.Finished; f++) { pilot.Drive(battle); view.Step(); if (shot == 0 && battle.Open == 40 || shot == 1 && battle.Passing == 55) { view.Render(); for (int i = 0; i < 9; i++) Chart(false); yield return new WaitForEndOfFrame(); var t = Grab(); File.WriteAllBytes(Path.Combine(tourDir, $"5{shot}_지도.png"), t.EncodeToPNG()); shot++; } }
+            Debug.Log("화면 훑기 끝"); Application.Quit();
+        }
+        /// <summary>누를 수 있는 단추를 아무거나 누르며 막히는 화면, 넘치는 글, 예외를 찾는다. 던전은 결과만 뽑는다.</summary>
+        IEnumerator Monkey()
+        {
+            var r = new System.Random((int)Mathf.Max(1, seedArg)); var seen = new Dictionary<string, int>(); int runs = 0, over = 0, bad = 0; screens.Fight = b => { runs++; bool w = r.NextDouble() < .75; screens.Finished(new RunResult { Won = w, Soul = 60 + r.Next(260), Kills = r.Next(70), Hits = r.Next(12), Memory = r.Next(2), Altar = r.NextDouble() < .4 ? 1 : 0, Progress = r.Next(40), Potions = r.Next(2) }); }; screens.Practice = () => { }; screens.NewGame(); if (stage > 1) { screens.Use(Sample(2, demon)); screens.Show("집"); } // -stage 2: 잠식이 높은 상태로 시작한다
+            if (grown == 9) { var bt = Ui.Text(Ui.Paper(screens.Root, 20, 20, 200, 60), "일부러 종이 밖으로 넘치게 쓴 아주 긴 글이다. 점검이 이 글을 잡아야 한다.", 20, 40, 100, 20, Color.black); screens.Now = "점검"; Debug.Log("일부러 넘친 글: " + screens.Check()); screens.Show("집"); }
+            for (int i = 0; i < monkey; i++)
+            {
+                if (i % 40 == 0) yield return null; var n = screens.Now; seen[n] = seen.TryGetValue(n, out var v) ? v + 1 : 1; if (n == "끝") over++; if (n == "끝" && stage > 1) { screens.Use(Sample(2, r.Next(5))); screens.Show("집"); continue; } var c = screens.Choices.Where(b => b.GetComponentInChildren<Text>()?.text != "끝내기" && !(b.GetComponentInChildren<Text>()?.text == "처음 화면으로")).ToList(); if (c.Count == 0) { if (n == "대화") { for (int k = 0; k < 200 && screens.Choices.Count == 0; k++) screens.Step(0, 0); if (screens.Choices.Count > 0) continue; } Debug.LogError("막힌 화면 " + n); break; }
+                var q = c[r.Next(c.Count)]; if (n == "타이틀") q = c[0]; q.onClick.Invoke(); if (i % 3 == 0) { screens.Step(0, 0); var t = screens.Check(); if (t != "" && bad++ < 12) Debug.LogError("화면 점검 " + t); } if (i % 50 == 0) screens.Render(); var g = screens.Hub.G; if (g.Er < 0 || g.Er > 100 || g.Su < 0 || g.Su > 100 || g.Soul < 0) { Debug.LogError("값이 범위를 벗어남"); break; } if (r.NextDouble() < .02) screens.Hub.G.Soul += 300;
+            }
+            Debug.Log($"아무 단추 누르기 끝: 던전 {runs}, 게임 오버 {over}, 점검 {bad}, {string.Join(" ", seen.Select(p => p.Key + p.Value))}"); Application.Quit();
+        }
+        void OnRenderImage(RenderTexture s, RenderTexture d) { Texture t = view != null && battle != null ? view.Out : screens?.World; if (t != null) Graphics.Blit(t, d); else Graphics.Blit(s, d); }
         void OnPreCull() { var c = GetComponent<Camera>(); float a = Screen.width / (float)Screen.height, b = 16f / 9; c.rect = a > b ? new Rect((1 - b / a) / 2, 0, b / a, 1) : new Rect(0, (1 - a / b) / 2, 1, a / b); GL.Clear(true, true, Color.black); }
-        void ToMenu(string msg) { view.Dispose(); view = null; battle = null; Show(pause, false); resultText.text = msg; Show(menu, true); }
 
         // ---------- 고르는 화면 ----------
         static readonly Color Bone = new Color(.91f, .86f, .77f), Dim = new Color(.62f, .56f, .50f), Panel = new Color(.10f, .08f, .09f, .96f), Btn = new Color(.17f, .13f, .15f), On = new Color(.42f, .12f, .09f);
@@ -68,10 +110,10 @@ namespace Pact
         void Focus(Canvas c) { var b = c.GetComponentInChildren<Button>(); if (b != null) EventSystem.current.SetSelectedGameObject(b.gameObject); }
         void BuildMenu()
         {
-            menu = NewCanvas("고르는 화면", 10); var bg = Box(menu.transform, 0, 0, 4000, 3000).gameObject.AddComponent<Image>(); bg.color = new Color(.05f, .04f, .05f); var p = menu.transform; Label(p, "악마 계약 게임", 0, 270, 900, 80, 54, Bone, true); resultText = Label(p, "", 0, 205, 1000, 40, 20, new Color(.86f, .55f, .32f));
+            menu = NewCanvas("고르는 화면", 10); var bg = Box(menu.transform, 0, 0, 4000, 3000).gameObject.AddComponent<Image>(); bg.color = new Color(.05f, .04f, .05f); var p = menu.transform; Label(p, "전투 연습", 0, 270, 900, 80, 48, Bone, true); resultText = Label(p, "", 0, 205, 1000, 40, 20, new Color(.86f, .55f, .32f));
             var go = Press(p, "던전으로", 0, -190, 260, 64, StartRun, 28); Row(p, "악마", 130, Array.ConvertAll(Rules.Demons, d => d.Name), () => demon, v => demon = v); Row(p, "지역", 66, Regions, () => region, v => region = v); Row(p, "단계", 2, new[] { "1", "2", "3", "4", "5" }, () => stage - 1, v => stage = v + 1); Row(p, "성장", -62, Growth, () => grown, v => grown = v);
-            Label(p, "이동 WASD   패링 J 또는 왼쪽 클릭   회피 Space 또는 오른쪽 클릭   멈춤 Esc", 0, -265, 1100, 40, 18, Dim); Press(p, "끝내기", 0, -320, 140, 42, Application.Quit, 18); EventSystem.current.SetSelectedGameObject(go.gameObject);
-            pause = NewCanvas("멈춤", 20); Box(pause.transform, 0, 0, 4000, 3000).gameObject.AddComponent<Image>().color = new Color(0, 0, 0, .6f); var q = Box(pause.transform, 0, 0, 380, 260); q.gameObject.AddComponent<Image>().color = Panel; Label(q, "멈춤", 0, 85, 300, 50, 30, Bone, true); Press(q, "계속하기", 0, 15, 260, 54, () => Show(pause, false)); Press(q, "포기하고 나가기", 0, -55, 260, 54, () => ToMenu("던전에서 빠져나왔다.")); Show(pause, false);
+            Label(p, "이동 WASD   패링 J 또는 왼쪽 클릭   회피 Space 또는 오른쪽 클릭   지도 Tab   멈춤 Esc", 0, -265, 1100, 40, 18, Dim); Press(p, "처음 화면으로", 0, -320, 180, 42, () => { Show(menu, false); screens.Show("타이틀"); }, 18); EventSystem.current.SetSelectedGameObject(go.gameObject);
+            pause = NewCanvas("멈춤", 20); Box(pause.transform, 0, 0, 4000, 3000).gameObject.AddComponent<Image>().color = new Color(0, 0, 0, .6f); var q = Box(pause.transform, 0, 0, 380, 260); q.gameObject.AddComponent<Image>().color = Panel; Label(q, "멈춤", 0, 85, 300, 50, 30, Bone, true); Press(q, "계속하기", 0, 15, 260, 54, () => Show(pause, false)); Press(q, "포기하고 나가기", 0, -55, 260, 54, () => { if (!practice) battle.Abandon(); End("던전에서 빠져나왔다."); }); Show(pause, false);
         }
     }
 

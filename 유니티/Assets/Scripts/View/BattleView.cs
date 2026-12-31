@@ -27,7 +27,7 @@ namespace Pact
         static readonly Color[] DemonC = { C(1.5f, .1f, .06f), C(1.35f, .82f, .16f), C(.74f, .6f, .47f), C(1.35f, .34f, .14f), C(.52f, .42f, 1.5f) }, DemonH = { C(1.4f, .16f, .1f), C(1.2f, .75f, .2f), C(.9f, .74f, .55f), C(1.1f, .4f, .2f), C(.55f, .5f, 1.2f) }, HotC = { C(1.6f, .8f, .2f), C(1.65f, 1.25f, .4f), C(1.12f, 1, .8f), C(1.55f, .8f, .34f), C(.75f, .95f, 1.7f) };
         static readonly Color Ember = C(1, .3f, .05f), Cyan = C(.16f, .62f, 1), Blood = C(.95f, .05f, .1f), Gold = C(1, .42f, .08f), Paint = C(.8f, .085f, .045f);
         static readonly Color[] SkyA = { C(.045f, .055f, .12f), C(.035f, .03f, .035f), C(.045f, .028f, .038f), C(.03f, .03f, .042f) }, SkyB = { C(.25f, .31f, .47f), C(.32f, .25f, .13f), C(.24f, .155f, .15f), C(.27f, .23f, .16f) }, GroundA = { C(.95f, 1.06f, 1.3f), C(1.12f, .98f, .8f), C(1.25f, 1.02f, .92f), C(1.2f, 1.1f, .88f) }, GroundB = { C(.8f, .9f, 1.15f), C(.62f, .55f, .55f), C(1.08f, .93f, .88f), C(.95f, .92f, .85f) };
-        public bool DemonOut => forms.Count > 0;
+        public bool DemonOut => forms.Count > 0; public Vector3 Project(double x, double y, double z) => D.Proj((float)x, (float)y, (float)z);
         const float Tail = 26; int K => (int)B.Kind; float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
 
         public BattleView(Battle b, Sound s, int height = 1080)
@@ -36,8 +36,8 @@ namespace Pact
             int w = height * 16 / 9; RenderTexture RT(int x, int y, RenderTextureFormat f) { var t = new RenderTexture(x, y, 0, f, RenderTextureReadWrite.Linear) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp }; t.Create(); return t; }
             tC = RT(w, height, RenderTextureFormat.ARGB32); tD = RT(w, height, RenderTextureFormat.ARGB32); tS = RT(w, height, RenderTextureFormat.ARGB32); tL = RT(w, height, RenderTextureFormat.ARGBHalf); tG = RT(w, height, RenderTextureFormat.ARGBHalf); Out = RT(w, height, RenderTextureFormat.ARGB32); b1 = RT(320, 180, RenderTextureFormat.ARGBHalf); b1b = RT(320, 180, RenderTextureFormat.ARGBHalf); b2 = RT(160, 90, RenderTextureFormat.ARGBHalf); b2b = RT(160, 90, RenderTextureFormat.ARGBHalf);
             roomTex = new Texture2D(Room.GX, Room.GZ, TextureFormat.RGBA32, false, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
-            B.OnFx += AddFx; B.OnForm += e => forms.Add(new Form { e = e, seed = R(0, 40) }); B.OnSound += (n, v) => snd.Play(n, (float)v); B.OnShake += (t, x, y) => { trauma = Mathf.Max(trauma, (float)t); kickX = (float)x * 12; kickY = -(float)y * 9; }; B.OnZoom += (v, x, z) => { zoom = Mathf.Max(zoom, (float)v); zx = (float)x; zz = (float)z; };
-            B.OnLight += (t, v) => { flash = (float)v; flC = ColorOf(t); flX = (float)B.P.X; flZ = (float)B.P.Z; }; B.OnRoom += BuildRoom; B.OnHero += OnHero;
+            B.OnFx += AddFx; B.OnForm += e => forms.Add(new Form { e = e, seed = R(0, 40) }); B.OnSound += (n, v) => snd.Play(n, (float)v); B.OnShake += (t, x, y) => { if (!Options.Shake) return; trauma = Mathf.Max(trauma, (float)t); kickX = (float)x * 12; kickY = -(float)y * 9; }; B.OnZoom += (v, x, z) => { zoom = Mathf.Max(zoom, (float)v); zx = (float)x; zz = (float)z; };
+            B.OnLight += (t, v) => { flash = (float)v * (Options.Flash ? 1 : .3f); flC = ColorOf(t); flX = (float)B.P.X; flZ = (float)B.P.Z; }; B.OnRoom += BuildRoom; B.OnHero += OnHero;
         }
         public void Dispose() { foreach (var t in new[] { Out, tC, tD, tS, tL, tG, b1, b1b, b2, b2b }) { t.Release(); UnityEngine.Object.Destroy(t); } UnityEngine.Object.Destroy(roomTex); cb.Release(); }
 
@@ -192,7 +192,7 @@ namespace Pact
             // 번짐과 합성
             cb.SetGlobalTexture("_TG", tG); void Pass(RenderTexture to, Texture from, int pass, Vector4 dir = default) { D.Target(to, false); D.Block.SetTexture("_MainTex", from); D.Block.SetVector("_Dir", dir); D.Full(mPost, pass); } void Blur(RenderTexture src, RenderTexture a, RenderTexture b, float s) { Pass(b, src, 1, new Vector4(s / a.width, 0)); Pass(a, b, 1, new Vector4(0, s / a.height)); }
             Pass(b1, tL, 0); Blur(b1, b1, b1b, 1); Blur(b1, b1, b1b, 1.6f); Blur(b1, b2, b2b, 1.2f); Blur(b2, b2, b2b, 2.2f); cb.SetGlobalTexture("_B1", b1); cb.SetGlobalTexture("_B2", b2);
-            if (waveT < 22) { var q = D.Proj(waveX, 40, waveZ); wave = new Vector4(q.x, q.y, waveT * 30, waveS * (1 - waveT / 22)); } else wave = new Vector4(0, 0, -999, 0); cb.SetGlobalVector("_Wave", wave); var cc = D.Proj(zx, 60, zz); cb.SetGlobalVector("_CC", new Vector4(cc.x / W, cc.y / H)); cb.SetGlobalFloat("_Ca", ca); cb.SetGlobalFloat("_Hurt", Mathf.Max(hurt * .6f, B.Result.Finished && !B.Result.Won ? .6f : 0)); cb.SetGlobalFloat("_Fade", B.Passing > 0 ? B.Passing < 27 ? Mathf.Clamp01((float)B.Passing / 22) : Mathf.Clamp01((60 - (float)B.Passing) / 26) : 0); Pass(Out, tL, 2); Graphics.ExecuteCommandBuffer(cb);
+            if (waveT < 22) { var q = D.Proj(waveX, 40, waveZ); wave = new Vector4(q.x, q.y, waveT * 30, waveS * (1 - waveT / 22)); } else wave = new Vector4(0, 0, -999, 0); cb.SetGlobalVector("_Wave", wave); var cc = D.Proj(zx, 60, zz); cb.SetGlobalVector("_CC", new Vector4(cc.x / W, cc.y / H)); cb.SetGlobalFloat("_Ca", ca); cb.SetGlobalFloat("_Hurt", Mathf.Max(hurt * .6f, B.Result.Finished && !B.Result.Won ? .6f : 0)); cb.SetGlobalFloat("_Fade", B.Passing > 0 ? B.Passing < 27 ? Mathf.Clamp01((float)B.Passing / 22) : Mathf.Clamp01((104 - (float)B.Passing) / 16) : 0); Pass(Out, tL, 2); Graphics.ExecuteCommandBuffer(cb);
         }
         void Strokes(bool ground)
         {
