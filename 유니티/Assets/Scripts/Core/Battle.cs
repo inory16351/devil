@@ -22,7 +22,7 @@ namespace Pact
         public int Id; public FoeKind Kind; public FoeState State; public double X, Y, Z, Vx, Vy, Vz, T, Hp, MaxHp, Len, Rot, Vr, Hop, Phase, Mv, Mx, Mz, Slow, Flash, HpShow, Sink, Squash, Vq, Turn = 1;
         public bool Elite, Locked, Done, HitMe, Back, Landed; public int M = 1, Shot; public double Ax, Az, Sx, Sz, Hx, Hz, Len0; public bool HasLine;
         public int Nails; public List<FxEvent> NailFx = new List<FxEvent>(); public FxEvent Aura; public double Bleed, BleedDmg, Bitten; public bool Wax; public string By = "auto";
-        public object Plan; public bool Planned;
+        public object Plan; public bool Planned; public bool Boss, NoParry; public int Pat, Turns, Beats; public double NextBeat, LastBeat, Gap; // 보스의 공격 순서
         public bool Alive => State != FoeState.Dead && State != FoeState.Spawn;
     }
 
@@ -178,7 +178,7 @@ namespace Pact
             if (k == 'p')
             {
                 if (P.Window > 0 && P.WindowFoe != null && P.WindowFoe.Hp > 0)
-                { var w = P.WindowFoe; P.Window = 0; Slow = 0; P.State = HeroState.Command; P.Result = 4; P.T = 7; Face(w.X - P.X, w.Z - P.Z); Stagger(w, 100); Marks.RemoveAll(m => m.F == w); Call(w, 3); OnSound?.Invoke("perfect", 1); OnLight?.Invoke(Tone.Parry, 1.5); OnHero?.Invoke("counter"); return; }
+                { var w = P.WindowFoe; P.Window = 0; Slow = 0; P.State = HeroState.Command; P.Result = 4; P.T = 7; Face(w.X - P.X, w.Z - P.Z); Stagger(w, 100, !Holding(w)); CutLeash(); Marks.RemoveAll(m => m.F == w); Call(w, 3); OnSound?.Invoke("perfect", 1); OnLight?.Invoke(Tone.Parry, 1.5); OnHero?.Invoke("counter"); return; }
                 P.State = HeroState.Parry; P.Window = 0; var f = Near(true); if (f != null && M.Hypot(f.X - P.X, f.Z - P.Z) < 460) Face(f.X - P.X, f.Z - P.Z); OnSound?.Invoke("swing", 1);
             }
             else
@@ -194,7 +194,7 @@ namespace Pact
         int Strike(Foe f, double x, double z, double r, Pending o)
         {
             double d = P.State == HeroState.Dodge ? Math.Min(M.Hypot(P.X0 - x, P.Z0 - z), M.Hypot(P.X - x, P.Z - z)) : M.Hypot(P.X - x, P.Z - z); if (d > r) return 2;
-            if (P.State == HeroState.Parry && P.T <= Hero.Guard) { Contact(f, o != null && o.HasP ? o.Px : x, o != null && o.HasP ? o.Pz : z, P.T <= Hero.Perfect, o != null && o.Shot); return 1; }
+            if (P.State == HeroState.Parry && P.T <= Hero.Guard && !f.NoParry) { Contact(f, o != null && o.HasP ? o.Px : x, o != null && o.HasP ? o.Pz : z, P.T <= Hero.Perfect, o != null && o.Shot); return 1; }
             if (P.State == HeroState.Command && P.T < 14 || P.State == HeroState.Hurt) return 1;
             if (P.State == HeroState.Dodge && P.T <= Hero.Safe) { if (P.T <= 9 && P.Result != 3) Just(f); return 1; }
             return 0;
@@ -209,11 +209,12 @@ namespace Pact
             var S = Stat();
             Fx("clash", x + dx * 34, 74, z + dz * 28 - 4, perfect ? new[] { 36, 39, 42 }[S.Tier] : 25, life: perfect ? 28 : 22, tone: perfect ? Tone.Parry : Tone.Demon, dx: dx, dz: dz);
             Gauge = Math.Min(1, Gauge + (perfect ? .5 : .25)); if (perfect) { full++; if (Hero.Relight && ++P.Relit % 5 == 0) Heal(1); }
-            P.Chain = Hero.Chain && Frame - P.LastParry < 130 ? Math.Min(3, P.Chain + 1) : 0; P.LastParry = Frame; parryMul = Hero.Deep * (1 + .2 * P.Chain) * (perfect ? 1 : Hero.Back);
+            P.Chain = Hero.Chain && Frame - P.LastParry < 130 ? Math.Min(3, P.Chain + 1) : 0; P.LastParry = Frame; parryMul = Hero.Deep * (1 + .2 * P.Chain) * (perfect ? 1 : Hero.Back); CutLeash();
+            if (Holding(f)) { Hurt(f, .8 * S.Dmg, "parry"); OnSound?.Invoke(perfect ? "perfect" : "good", 1); OnHero?.Invoke(perfect ? "perfect" : "good"); return; }
             if (Hero.Wide) foreach (var o in Foes) if (o != f && o.Alive && o.State != FoeState.Grab && M.Hypot(o.X - P.X, o.Z - P.Z) < 230) { double a = o.X - P.X, b = o.Z - P.Z, m = M.Hypot(a, b); if (m == 0) m = 1; Stagger(o, 50); o.Vx = a / m * 11; o.Vz = b / m * 9; Marks.RemoveAll(q => q.F == o); }
             ParryNodes(f, perfect);
-            if (!shot && f.State != FoeState.Dead) { Stagger(f, 90); f.X = P.X + dx * Math.Max(n, 96); f.Z = P.Z + dz * Math.Max(n, 80); f.Vx = dx * (perfect ? 10 : 7); f.Vz = dz * (perfect ? 8 : 6); f.Vq = -.14; f.Flash = 1; f.Y = Math.Max(f.Y, 4); f.Vy = perfect ? 6.5 : 4.5; f.Vr = (dx > 0 ? 1 : -1) * (perfect ? .10 : .06); }
-            else { if (f.State != FoeState.Dead) Stagger(f, 80); f.Flash = .6; }
+            if (!shot && f.State != FoeState.Dead) { Stagger(f, 90, true); f.X = P.X + dx * Math.Max(n, 96); f.Z = P.Z + dz * Math.Max(n, 80); f.Vx = dx * (perfect ? 10 : 7); f.Vz = dz * (perfect ? 8 : 6); f.Vq = -.14; f.Flash = 1; f.Y = Math.Max(f.Y, 4); f.Vy = perfect ? 6.5 : 4.5; f.Vr = (dx > 0 ? 1 : -1) * (perfect ? .10 : .06); }
+            else { if (f.State != FoeState.Dead) Stagger(f, 80, true); f.Flash = .6; }
             Marks.RemoveAll(m => m.F == f); int power = perfect ? 2 : 1; if (perfect && S.Show && full >= S.Calls) { full = 0; power = 4; } Call(f, power); OnSound?.Invoke(perfect ? "perfect" : "good", 1); OnHero?.Invoke(perfect ? "perfect" : "good");
         }
         void Just(Foe f)
@@ -240,7 +241,7 @@ namespace Pact
             Fields(dt);
             TickFoes(dt); TickMarks(dt); TickShots(dt);
             if (pend != null && (pend.T -= 1) <= 0) { var p = pend; pend = null; HurtHero(p.F, p.X, p.Z); if (over) return; }
-            if (dodged) { dodged = false; DodgeTrigger(); } TickDemon(dt); if (giant != null) TickGiant(Math.Max(dt, .55)); TickHero(dt, iN);
+            if (dodged) { dodged = false; DodgeTrigger(); } TickDemon(dt); if (giant != null) TickGiant(Math.Max(dt, .55)); TickHero(dt, iN); TickLeash(dt);
             foreach (var f in Foes) if (f.State != FoeState.Grab) Room.Keep(ref f.X, ref f.Z, 30);
         }
         void TickHero(double dt, double iN)

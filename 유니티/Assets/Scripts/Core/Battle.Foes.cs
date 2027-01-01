@@ -9,7 +9,8 @@ namespace Pact
     {
         static readonly FoeKind[][] RegionFoes = { new[] { FoeKind.Sheep, FoeKind.Owl }, new[] { FoeKind.Judge, FoeKind.Crow }, new[] { FoeKind.Tailor, FoeKind.Spider }, new[] { FoeKind.Ink, FoeKind.Book } };
         static EnemyDef Def(Foe f) => Enemies[(int)f.Kind];
-        static void Stagger(Foe f, double len) { f.State = FoeState.Stagger; f.T = 0; f.Len = len; }
+        // 보스는 패링과 반격에만 비틀거린다
+        static void Stagger(Foe f, double len, bool force = false) { if (f.Boss && !force && f.State != FoeState.Grab && f.State != FoeState.Stagger) return; f.State = FoeState.Stagger; f.T = 0; f.Len = len; }
 
         void Spawn()
         {
@@ -20,15 +21,16 @@ namespace Pact
             }
             bool el = elites > 0 && Spot.Wave == Spot.Waves.Length - 1; if (el) elites--; var E = Enemies[(int)kind];
             var f = new Foe { Id = nextId++, Kind = kind, X = bx, Z = bz, Elite = el, Hop = rnd.Range(0, 20), M = bx > P.X ? 1 : -1, Phase = rnd.Range(0, 6.3) }; f.Hp = f.MaxHp = E.Hp * Depth.Hp * (el ? 2.2 : 1); f.Turn = f.M; Foes.Add(f);
+            if (Spot.Kind == RoomKind.Boss && Spot.Wave == Spot.Waves.Length - 1 && left == Spot.Waves[Spot.Wave]) { MakeBoss(f); return; }
             if (el) f.Aura = Fx("ring", bx, 1, bz, 38, life: 60, hold: 6, ground: true, follow: f, oy: 1, tone: Tone.Elite);
         }
-        void StartWind(Foe f) { token = rnd.Range(14, 38); f.State = FoeState.Wind; f.T = 0; f.Locked = f.Done = false; f.Shot = 0; f.Planned = false; f.Plan = null; f.Y = 0; f.HasLine = false; WindNodes(f); if (Def(f).Line > 0) Lock(f); }
+        void StartWind(Foe f) { token = rnd.Range(14, 38); f.State = FoeState.Wind; f.T = 0; f.Locked = f.Done = false; f.Shot = 0; f.Planned = false; f.Plan = null; f.Y = 0; f.HasLine = false; if (f.Boss) BossWind(f); else f.NoParry = Sure(f); if (f.NoParry) OnSound?.Invoke("warn", 1); WindNodes(f); if (Def(f).Line > 0) Lock(f); }
         double[] Lead(double n) => new[] { M.Clamp(P.X + P.Mx * n * .5, Spot.X - Spot.A, Spot.X + Spot.A), M.Clamp(P.Z + P.Mz * n * .5, Spot.Z - Spot.C, Spot.Z + Spot.C) };
-        void AddMark(Foe f, double x, double z, double r, double l, MarkKind k) => Marks.Add(new Mark { F = f, X = x, Z = z, R = r, L = l, Kind = k, Seed = rnd.Next() });
+        void AddMark(Foe f, double x, double z, double r, double l, MarkKind k) => Marks.Add(new Mark { F = f, X = x, Z = z, R = f.Boss && f.Pat == 0 ? r * 1.35 : r, L = l, Kind = k, Seed = rnd.Next() });
 
         void Lock(Foe f)
         {
-            double dx = P.X - f.X, dz = P.Z - f.Z, n = M.Hypot(dx, dz); if (n == 0) n = 1;
+            if (f.Boss && f.Pat > 0) return; double dx = P.X - f.X, dz = P.Z - f.Z, n = M.Hypot(dx, dz); if (n == 0) n = 1;
             switch (f.Kind)
             {
                 case FoeKind.Sheep: case FoeKind.Tailor: f.Ax = dx / n; f.Az = dz / n; f.Sx = f.X; f.Sz = f.Z; f.HasLine = true; f.Len0 = f.Kind == FoeKind.Sheep ? Math.Max(330, n + 150) : Math.Max(360, n + 170); break;
@@ -39,10 +41,11 @@ namespace Pact
         // 몸으로 때리는 공격이면 닿는 거리를 돌려주고, 아니면 0을 돌려준다
         double Attack(Foe f)
         {
+            if (f.Boss && f.Pat > 0) { BossAttack(f); return 0; } double wide = f.Boss ? 1.45 : 1;
             switch (f.Kind)
             {
-                case FoeKind.Sheep: { double k = M.IO(M.Clamp(f.T / 26)); f.X = f.Sx + f.Ax * f.Len0 * k; f.Z = f.Sz + f.Az * f.Len0 * k; f.Y = 10 * Math.Abs(Math.Sin(f.T * .7)); return M.Hypot(P.X - f.X, P.Z - f.Z) < 66 ? 90 : 0; }
-                case FoeKind.Tailor: { double k = M.IO(M.Clamp(f.T / 12)); f.X = f.Sx + f.Ax * f.Len0 * k; f.Z = f.Sz + f.Az * f.Len0 * k; if (f.Shot == 0 && f.T > 5) { f.Shot = 1; OnSound?.Invoke("throw", 1); } return M.Hypot(P.X - f.X, P.Z - f.Z) < 78 ? 96 : 0; }
+                case FoeKind.Sheep: { double k = M.IO(M.Clamp(f.T / 26)); f.X = f.Sx + f.Ax * f.Len0 * k; f.Z = f.Sz + f.Az * f.Len0 * k; f.Y = 10 * Math.Abs(Math.Sin(f.T * .7)); return M.Hypot(P.X - f.X, P.Z - f.Z) < 66 * wide ? 90 * wide : 0; }
+                case FoeKind.Tailor: { double k = M.IO(M.Clamp(f.T / 12)); f.X = f.Sx + f.Ax * f.Len0 * k; f.Z = f.Sz + f.Az * f.Len0 * k; if (f.Shot == 0 && f.T > 5) { f.Shot = 1; OnSound?.Invoke("throw", 1); } return M.Hypot(P.X - f.X, P.Z - f.Z) < 78 * wide ? 96 * wide : 0; }
                 case FoeKind.Owl:
                     if (f.Shot == 0) { f.Shot = 1; OnSound?.Invoke("throw", 1); double a0 = Math.Atan2(P.Z - f.Z, P.X - f.X); for (int i = 0; i < 9; i++) { double a = a0 + i * .698; Shots.Add(new Shot { F = f, Kind = "feather", X = f.X + Math.Cos(a) * 40, Y = 56, Z = f.Z + Math.Sin(a) * 40, Vx = Math.Cos(a) * 3.7, Vz = Math.Sin(a) * 3.7, L = 150, Sway = true, Seed = rnd.Range(0, 6) }); } } return 0;
                 case FoeKind.Judge: { double k = M.In(M.Clamp(f.T / 8)), go = Math.Max(0, M.Hypot(f.Hx - f.Sx, f.Hz - f.Sz) - 95); f.X = f.Sx + f.Ax * go * k; f.Z = f.Sz + f.Az * go * k; f.Y = 46 * Math.Sin(Math.PI * k); return 0; }
@@ -82,12 +85,13 @@ namespace Pact
                     case FoeState.Act:
                         {
                             goal = -.08; double r = Attack(f); if (r > 0 && !f.Done) { f.Done = true; var o = new Pending { F = f, X = f.X, Z = f.Z, T = 4 }; if (Strike(f, f.X, f.Z, r, o) == 0) pend = o; }
-                            if (f.State == FoeState.Act && f.T >= E.Duration) { f.State = FoeState.Recover; f.T = 0; f.Y = 0; f.Vq = .13; double k = f.Kind == FoeKind.Sheep ? 7 : f.Kind == FoeKind.Tailor ? 11 : f.Kind == FoeKind.Judge ? 3 : 0; f.Vx = f.Ax * k; f.Vz = f.Az * k * .86; } break;
+                            if (f.State == FoeState.Act && f.T >= ActLength(f)) { f.State = FoeState.Recover; f.T = 0; f.Y = 0; f.Vq = .13; double k = f.Kind == FoeKind.Sheep ? 7 : f.Kind == FoeKind.Tailor ? 11 : f.Kind == FoeKind.Judge ? 3 : 0; f.Vx = f.Ax * k; f.Vz = f.Az * k * .86; } break;
                         }
                     case FoeState.Recover: { f.X += f.Vx * dt; f.Z += f.Vz * dt; double q = Math.Pow(.87, dt); f.Vx *= q; f.Vz *= q; if (f.T > E.Recover) { f.State = FoeState.Idle; f.T = 0; } break; }
                     case FoeState.Grab: if (giant == null) Stagger(f, 40); break;
                     default:
                         {
+                            if (f.Boss && f.State == FoeState.Stagger) { f.Vr = 0; f.Rot = 0; f.Vy = Math.Min(f.Vy, 2.5); double b = Math.Pow(.8, dt); f.Vx *= b; f.Vz *= b; }
                             f.X += f.Vx * dt; f.Z += f.Vz * dt; double q = Math.Pow(.88, dt); f.Vx *= q; f.Vz *= q; f.Y += f.Vy * dt; f.Vy -= .75 * dt; f.Rot += f.Vr * dt;
                             if (f.Y <= 0) { double h = -f.Vy; f.Y = 0; if (h > 3.2) { f.Vy = h * .42; f.Vq = M.Clamp(h * .018, .05, .2); f.Vr *= .55; f.Vx *= .7; f.Vz *= .7; OnSound?.Invoke("thud", M.Clamp(h / 12)); } else { f.Vy = 0; f.Vr = 0; f.Rot = M.Wrap(f.Rot) * Math.Pow(f.T > 22 ? .86 : .985, dt); } }
                             f.X = M.Clamp(f.X, Spot.X - Spot.A, Spot.X + Spot.A); f.Z = M.Clamp(f.Z, Spot.Z - Spot.C, Spot.Z + Spot.C); if (f.State == FoeState.Stagger && f.T > f.Len) { f.State = FoeState.Idle; f.T = 0; } break;
@@ -127,8 +131,8 @@ namespace Pact
         public List<(double T, object O, double X, double Z)> Threats()
         {
             var o = new List<(double, object, double, double)>(); foreach (var m in Marks) if (M.Hypot(m.X - P.X, m.Z - P.Z) < m.R) o.Add((m.L - m.T, m, m.X, m.Z));
-            foreach (var f in Foes) if ((f.Kind == FoeKind.Sheep || f.Kind == FoeKind.Tailor) && f.Locked && !f.Done && (f.State == FoeState.Act || f.State == FoeState.Wind))
-                { double D = Def(f).Duration, a = f.State == FoeState.Act ? f.T : 0; for (double t = a; t < D; t++) { double q = M.IO(t / D); if (M.Hypot(P.X - f.Sx - f.Ax * f.Len0 * q, P.Z - f.Sz - f.Az * f.Len0 * q) < 70) { o.Add((t - a + (f.State == FoeState.Wind ? Def(f).Wind - f.T : 0), f, f.X, f.Z)); break; } } }
+            foreach (var f in Foes) if ((f.Kind == FoeKind.Sheep || f.Kind == FoeKind.Tailor) && f.HasLine && f.Locked && !f.Done && (f.State == FoeState.Act || f.State == FoeState.Wind))
+                { double D = Def(f).Duration, a = f.State == FoeState.Act ? f.T : 0; for (double t = a; t < D; t++) { double q = M.IO(t / D); if (M.Hypot(P.X - f.Sx - f.Ax * f.Len0 * q, P.Z - f.Sz - f.Az * f.Len0 * q) < (f.Boss ? 98 : 70)) { o.Add((t - a + (f.State == FoeState.Wind ? Def(f).Wind - f.T : 0), f, f.X, f.Z)); break; } } }
             foreach (var s in Shots) if (!s.Lob && !s.Done) { double dx = P.X - s.X, dz = P.Z - s.Z, v = M.Hypot(s.Vx, s.Vz), al = (dx * s.Vx + dz * s.Vz) / v; if (al > 0 && Math.Abs(dx * s.Vz - dz * s.Vx) / v < 34) o.Add(((al - 34) / v, s, s.X, s.Z)); }
             return o.OrderBy(q => q.Item1).ToList();
         }

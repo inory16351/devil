@@ -116,7 +116,7 @@ namespace Pact
                 if (i > 0) { var n = Free(x, z, false) ?? Free(x, z, true); (x, z) = n.Value; }
                 var f = Put(Kind == RoomKind.Boss && i == fights - 1 ? RoomKind.Boss : RoomKind.Fight, x, z, i - 1); bool boss = f.Kind == RoomKind.Boss;
                 int waves = boss ? 3 : Math.Min(MaxWaves, 1 + (layer + i + (R.Next() < .4 ? 1 : 0)) / 2), size = boss || layer > 2 ? 3 : 2; f.Waves = new int[waves];
-                for (int k = 0; k < waves; k++) f.Waves[k] = size + (k == waves - 1 && (hard || boss) ? 1 : 0) + (k == 0 && more > 0 && i == fights - 1 ? 1 : 0);
+                for (int k = 0; k < waves; k++) f.Waves[k] = boss ? k < 2 ? 2 : 3 : size + (k == waves - 1 && (hard || boss) ? 1 : 0) + (k == 0 && more > 0 && i == fights - 1 ? 1 : 0);
             }
             no.Add((x, z + 1));
             if (Kind != RoomKind.Fight && Kind != RoomKind.Boss)

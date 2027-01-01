@@ -10,11 +10,10 @@ namespace Pact
         public int Day = 1, Soul = 100, Er, Su, Demon, ContractDays = 1, Branch, Tame, Cut, Lie, Candles, Seal = 1, Potion = 1, Progress, Memory = 1, Chats, SaidDay, PromiseDue, TalkCycle = -1, RunHits, Captive = -1, DiveRegion = -1, DiveStage;
         public int[] Nodes = new int[Rules.NodeCount], Opened = { 1, 0, 0, 0 }, Pick = { 1, 1, 1, 1 }; public HeroGrowth Hero = new HeroGrowth();
         public bool Prep, Dead, Saved, Up, Call, Kept, Broke, NewMemory, DemonGrew, HeroGrew, HasRun, RunOk; public string Legacy = "", Log = "", Promise = "";
-        public List<string> Lies = new List<string>(), Asked = new List<string>(), Claims = new List<string>();
+        public List<string> Lies = new List<string>(), Asked = new List<string>(), Claims = new List<string>(), Known = new List<string>(); // Known: 반응을 알아낸 말
         public SaveData Clone()
         {
-            var g = (SaveData)MemberwiseClone(); g.Nodes = (int[])Nodes.Clone(); g.Opened = (int[])Opened.Clone(); g.Pick = (int[])Pick.Clone(); var w = Hero;
-            g.Hero = new HeroGrowth { Will = w.Will, Dodge = w.Dodge, Parry = w.Parry, React = w.React, Dash = w.Dash, Evade = w.Evade, Life = w.Life, Spirit = w.Spirit, Talk = w.Talk }; g.Lies = Lies.ToList(); g.Asked = Asked.ToList(); g.Claims = Claims.ToList(); return g;
+            var g = (SaveData)MemberwiseClone(); g.Nodes = (int[])Nodes.Clone(); g.Opened = (int[])Opened.Clone(); g.Pick = (int[])Pick.Clone(); g.Hero = Hero.Clone(); g.Lies = Lies.ToList(); g.Asked = Asked.ToList(); g.Claims = Claims.ToList(); g.Known = Known.ToList(); return g;
         }
     }
 
@@ -52,8 +51,8 @@ namespace Pact
         public string Omen(int k) { var g = G.Clone(); g.Nodes[k]++; return Gap() <= 0 && Gap(g) > 0 ? "여기서 더 키우면 악마가 가만히 있지 않을 것 같다." : NodeMind(k) > 5 ? "이 매듭을 풀면 악마가 전과 달라질 것 같다." : ""; }
 
         // ---------- 수련과 기술 ----------
-        public static readonly string[] Trains = { "React", "Dash", "Evade", "Life", "Spirit", "Talk" };
-        public static ref int Train(HeroGrowth w, int i) { switch (i) { case 0: return ref w.React; case 1: return ref w.Dash; case 2: return ref w.Evade; case 3: return ref w.Life; case 4: return ref w.Spirit; default: return ref w.Talk; } }
+        public static readonly string[] Trains = { "React", "Dash", "Evade", "Life", "Spirit", "Charm", "Insight", "Nerve", "Calm" }; public const int BodyTrains = 5;
+        public static ref int Train(HeroGrowth w, int i) { switch (i) { case 0: return ref w.React; case 1: return ref w.Dash; case 2: return ref w.Evade; case 3: return ref w.Life; case 4: return ref w.Spirit; case 5: return ref w.Charm; case 6: return ref w.Insight; case 7: return ref w.Nerve; default: return ref w.Calm; } }
         public static ref int Skill(HeroGrowth w, int i) { switch (i) { case 0: return ref w.Will; case 1: return ref w.Dodge; default: return ref w.Parry; } }
         public string TrainUp(int i) { ref int r = ref Train(G.Hero, i); if (r >= Rules.TrainMax(Trains[i])) return ""; int c = Rules.TrainCost(Trains[i], r); if (G.Soul < c) return ""; G.Soul -= c; r++; G.HeroGrew = true; return W.heroHint[Level]; }
         public string Learn(int i) { ref int r = ref Skill(G.Hero, i); if (r >= W.skills[i].n.Length) return ""; int c = Rules.HeroSkillCost(r); if (G.Soul < c) return ""; G.Soul -= c; r++; G.HeroGrew = true; return W.heroHint[Level]; }
@@ -101,13 +100,13 @@ namespace Pact
             A(G.Broke, "약속어김"); A(r && !ok, "패배"); A(G.Su >= 50, "의심"); A(G.NewMemory, "기억"); A(ok && G.RunHits >= 5, "상처"); A(G.DemonGrew, "악마강화"); A(G.HeroGrew, "주인공강화"); A(ok && G.RunHits < 2, "완승"); A(G.ContractDays >= 8, "오래"); return o;
         }
         /// <summary>called: 악마가 먼저 부른 대화. 잠식이 100%면 언제나 마지막 대화가 된다.</summary>
-        public Talk Begin(bool called) => new Talk(W, D, G, Facts(), called && G.Er < 100, Gap(), rnd);
+        public Talk Begin(bool called) => new Talk(W, D, G, Facts(), called && G.Er < 100, Gap(), Evolution, rnd);
         /// <summary>대화 결과를 적는다. 돌려주는 값은 다음 화면이다.</summary>
         public string Finish(Talk t)
         {
             bool last = t.StartedFinal, own = t.Own; G.Er = t.Er; G.Cut += t.Cut; if (t.Caught) { G.Cut -= G.Lie; G.Lie = 0; G.Tame = 0; } else G.Lie += t.LieCut;
             if (t.Saved || last && !t.Dead) { G.Saved = true; G.Up = Gap() > 0; G.Call = false; } if (own) { G.Up = Gap() > 0; G.Call = false; }
-            if (t.Promise != "" && t.Promise != G.Promise) { G.Promise = t.Promise; G.PromiseDue = G.Day + 1; } G.Claims = t.Claims.Select(p => p.Key + "=" + p.Value).ToList(); G.Asked.AddRange(t.Used); if (G.Asked.Count > 24) G.Asked.RemoveRange(0, G.Asked.Count - 24);
+            if (t.Promise != "" && t.Promise != G.Promise) { G.Promise = t.Promise; G.PromiseDue = G.Day + 1; } G.Claims = t.Claims.Select(p => p.Key + "=" + p.Value).ToList(); foreach (var k in t.Learned) if (!G.Known.Contains(k)) G.Known.Add(k); G.Asked.AddRange(t.Used); if (G.Asked.Count > 24) G.Asked.RemoveRange(0, G.Asked.Count - 24);
             G.Kept = G.Broke = G.NewMemory = G.DemonGrew = G.HeroGrew = false; G.Su = Stat.Calm && t.Su > G.Su ? Round((G.Su + t.Su) / 2.0) : t.Su; foreach (var l in t.Lies) G.Lies.Add($"{G.Day}|{D.n}|{l}"); if (G.Lies.Count > 40) G.Lies.RemoveRange(0, G.Lies.Count - 40);
             if (t.Dead) { G.Dead = true; return "끝"; }
             if (last) { G.Saved = true; G.Log = "겨우 몸을 되찾았다. 악마가 다시 사슬 안으로 물러났다."; return "집"; }

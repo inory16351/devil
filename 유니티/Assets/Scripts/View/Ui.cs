@@ -136,6 +136,8 @@ namespace Pact
         void Waves()
         {
             if (!B.Locked) return; int n = B.Spot.Waves.Length; for (int i = 0; i < n; i++) { var o = P(640 + (i - (n - 1) / 2f) * 34, 40); bool on = i <= B.Spot.Wave; float s = i == B.Spot.Wave ? 1.25f : 1; Poly(A("#120c12", .8f), o + P(0, -15 * s), o + P(11 * s, 0), o + P(0, 15 * s), o + P(-11 * s, 0)); Poly(A(on ? i == B.Spot.Wave ? "#f0b04a" : "#a02a2c" : "#3f363e"), o + P(0, -10 * s), o + P(7 * s, 0), o + P(0, 10 * s), o + P(-7 * s, 0)); }
+            var b = B.Boss; if (b == null) return; float w = 210, y = 74, k = Mathf.Clamp01((float)(b.Hp / b.MaxHp)); // 보스의 체력. 글자 없이 막대만 둔다
+            Poly(A("#120c12", .85f), P(640 - w - 14, y), P(640 - w, y - 9), P(640 + w, y - 9), P(640 + w + 14, y), P(640 + w, y + 9), P(640 - w, y + 9)); if (k > 0) Poly(A("#b3202a"), P(640 - w * k - 7, y), P(640 - w * k, y - 5), P(640 + w * k, y - 5), P(640 + w * k + 7, y), P(640 + w * k, y + 5), P(640 - w * k, y + 5));
         }
         // 싸움이 없을 때 다음 길을 가리키는 표시. 주인공 둘레에 작은 화살촉으로 뜬다
         void Way()

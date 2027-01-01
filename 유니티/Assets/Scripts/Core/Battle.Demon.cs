@@ -90,7 +90,7 @@ namespace Pact
             switch (Kind)
             {
                 case DemonKind.Hunger:
-                    { var f = L.OrderBy(o => o.Hp).First(); bool eat = f.Hp <= f.MaxHp * new[] { .20, .25, .30 }[v - 1]; Form("maw", f.X, 10, f.Z + 4, S.R * .56, 40, delay: 4); After(12, () => { if (!Here(f)) return; Form("bite", f.X, 60, f.Z - 8, S.R * .46, 30, flip: f.X < P.X ? -1 : 1); Hurt(f, eat ? 1000 : 2.6 * S.Dmg, "proc"); OnSound?.Invoke("snap", 1); Stop(5); OnShake?.Invoke(.4, 0, -1); }); break; }
+                    { var f = L.OrderBy(o => o.Hp).First(); bool eat = !f.Boss && f.Hp <= f.MaxHp * new[] { .20, .25, .30 }[v - 1]; Form("maw", f.X, 10, f.Z + 4, S.R * .56, 40, delay: 4); After(12, () => { if (!Here(f)) return; Form("bite", f.X, 60, f.Z - 8, S.R * .46, 30, flip: f.X < P.X ? -1 : 1); Hurt(f, eat ? 1000 : 2.6 * S.Dmg, "proc"); OnSound?.Invoke("snap", 1); Stop(5); OnShake?.Invoke(.4, 0, -1); }); break; }
                 case DemonKind.Greed:
                     for (int i = 0; i <= v; i++) Pile.Add(new Coin { X = P.X + rnd.Range(-140, 140), Z = P.Z + rnd.Range(-80, 80) });
                     { int i = 0; foreach (var f in L.OrderBy(o => M.Hypot(o.X - P.X, o.Z - P.Z)).Take(3)) Form("rain", f.X, 3, f.Z - 4, 34 * S.Area, 40, delay: 6 + 6 * i++); }
@@ -111,13 +111,13 @@ namespace Pact
         }
         void Harden(Foe f, DemonStat S, string by = "proc")
         {
-            if (!Here(f) || f.State == FoeState.Grab || f.Wax) return; f.Wax = true; Stagger(f, 74); f.Vx = f.Vz = f.Vy = 0; Marks.RemoveAll(m => m.F == f); Fx("harden", f.X, 2, f.Z - 12, 24 * (1 + .12 * S.Tier), life: 74);
+            if (!Here(f) || f.State == FoeState.Grab || f.Wax) return; if (f.Boss) { Hurt(f, S.Dmg, "proc"); return; } f.Wax = true; Stagger(f, 74); f.Vx = f.Vz = f.Vy = 0; Marks.RemoveAll(m => m.F == f); Fx("harden", f.X, 2, f.Z - 12, 24 * (1 + .12 * S.Tier), life: 74);
             After(42, () => { f.Wax = false; if (!Here(f)) return; Hurt(f, S.Pd, by); OnSound?.Invoke("snap", 1); OnShake?.Invoke(.35, 0, -1); Stop(3); if (S.F[4] > 0) foreach (var o in Others(f, 150)) Hurt(o, .8 * S.Dmg * S.F[4], by); });
         }
         void Pull(Foe f, double r, double pd, bool all = false)
         {
             if (all) { int i = 0; foreach (var o in InRange(f.X, f.Z, r).Take(4)) Form("strings", o.X, 92, o.Z - 6, o == f ? 40 : 30, 38, delay: 2 * i++); } else Fx("noose", f.X, 60, f.Z - 6, r * .13, life: 38); OnSound?.Invoke("maw", 1);
-            foreach (var o in InRange(f.X, f.Z, r)) { if (o != f && o.State != FoeState.Grab) { o.X = M.Mix(o.X, f.X, .1); double n = Dist(f, o); if (n == 0) n = 1; Stagger(o, 46); o.Vx = (f.X - o.X) / n * Math.Min(15, n * .09); o.Vz = (f.Z - o.Z) / n * Math.Min(13, n * .08); Marks.RemoveAll(m => m.F == o); } After(12, () => Hurt(o, pd, "proc")); }
+            foreach (var o in InRange(f.X, f.Z, r)) { if (o != f && o.State != FoeState.Grab) { o.X = M.Mix(o.X, f.X, .1); double n = Dist(f, o); if (n == 0) n = 1; Stagger(o, 46); o.Vx = (f.X - o.X) / n * Math.Min(15, n * .09); o.Vz = (f.Z - o.Z) / n * Math.Min(13, n * .08); Marks.RemoveAll(m => m.F == o && !o.Boss); } After(12, () => Hurt(o, pd, "proc")); }
         }
 
         // ---------- 평소 공격 ----------

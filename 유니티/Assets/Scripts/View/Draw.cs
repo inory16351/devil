@@ -43,6 +43,12 @@ namespace Pact
         { Vector2 P(float u, float v) => Proj(x + u * r, y, z + v * fp * r); Quad(P(-1, -1), P(1, -1), P(-1, 1), P(1, 1), c, a, kind, t, seed, e); }
         public void FloorLine(float x, float z, float ax, float az, float len, float w, Color c, float a, float kind, float t, float seed, float e)
         { Vector2 P(float u, float v) => Proj(x + ax * len * (u + 1) / 2 - az * v * w, 2, z + az * len * (u + 1) / 2 + ax * v * w); Quad(P(-1, -1), P(1, -1), P(-1, 1), P(1, 1), c, a, kind, t, seed, e); }
+/// <summary>바닥에 눕는 큰 고리. 잘게 나눠 그려서 원근에도 모양이 찌그러지지 않는다.</summary>
+        public void Ring(float x, float z, float r, float w, Color c, float a)
+        {
+            const int n = 72; Vector2 P(int i, float q) { float t = i * Mathf.PI * 2 / n; return Proj(x + Mathf.Cos(t) * q, 1, z + Mathf.Sin(t) * q); }
+            for (int i = 0; i < n; i++) Quad(P(i, r - w), P(i + 1, r - w), P(i, r + w), P(i + 1, r + w), c, a, 15, 0, 0, -1);
+        }
         public void Flush(Material mat, int pass = 0)
         {
             if (qp.Count == 0) return; var me = Next(); me.Clear(); me.SetVertices(qp); me.SetUVs(0, qu); me.SetUVs(1, qc); me.SetUVs(2, qm); me.SetTriangles(qi, 0, false); Cmd.DrawMesh(me, Matrix4x4.identity, mat, 0, pass, Block); qp.Clear(); qu.Clear(); qc.Clear(); qm.Clear(); qi.Clear();

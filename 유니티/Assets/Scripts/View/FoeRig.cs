@@ -18,7 +18,7 @@ namespace Pact
         static float Sin(float x) => Mathf.Sin(x); static float Cl(float x) => Mathf.Clamp01(x);
         public void Pose(Foe f, int frame, Battle B)
         {
-            float t = (float)f.T, wd = (float)Battle.Enemies[(int)f.Kind].Wind, w = f.State == FoeState.Wind ? Out(Cl(t / (wd * .7f))) : 0, rc = f.State == FoeState.Recover ? 1 - IO(Cl(t / 22)) : 0, i = frame * .07f + (float)f.Phase, s = Sin(i), mv = f.State == FoeState.Idle ? (float)f.Mv : 0, g = (float)f.Hop * .24f, e = ear * f.M; bool a = f.State == FoeState.Act, fl0 = f.State == FoeState.Stagger || f.State == FoeState.Dead, W = w > 0; float kick = fl0 ? Mathf.Exp(-t * .05f) : 0, ph = (float)f.Phase;
+            float t = (float)f.T, wd = (float)Battle.Enemies[(int)f.Kind].Wind, w = f.State == FoeState.Wind ? Out(Cl(t / (wd * .7f))) : 0, rc = f.State == FoeState.Recover ? 1 - IO(Cl(t / 22)) : 0, i = frame * .07f + (float)f.Phase, s = Sin(i), mv = f.State == FoeState.Idle ? (float)f.Mv : 0, g = (float)f.Hop * .24f, e = ear * f.M; bool cast = f.Boss && f.Pat > 0 && f.State == FoeState.Act; if (cast) w = .72f + .28f * Mathf.Exp(-(t - (float)f.LastBeat) * .12f); bool a = f.State == FoeState.Act && !cast, fl0 = f.State == FoeState.Stagger || f.State == FoeState.Dead, W = w > 0; float kick = fl0 ? Mathf.Exp(-t * .05f) : 0, ph = (float)f.Phase;
             h.Clear(); ln = ox = oy = 0; void R(string n, float v) { h.TryGetValue(n, out var q); h[n] = q + v; } float A(float v) => a ? v : 0; float WW(float v) => W ? v : 0;
             switch (f.Kind)
             {
@@ -42,7 +42,7 @@ namespace Pact
         /// <summary>spot은 그림 속 자리(발밑 기준, 위가 양수)를 화면 자리로 바꾼다. 그림자는 다른 spot을 넘겨 바닥에 눕힌다.</summary>
         public void Paint(Foe f, float jitter, Func<float, float, Vector2> spot, HeroRig.Painter paint)
         {
-            string V = Names[(int)f.Kind] + (f.Back ? "_B" : "_F"); Key = V; var j = Art.Foe[V]; var R = j["root"][0]; float k = (float)Battle.Enemies[(int)f.Kind].Scale * (f.Elite ? 1.22f : 1), rq = (float)f.Rot, m = (float)f.Turn, sq = (float)f.Squash - br, sx = 1 + sq * .8f, sy = 1 - sq * .95f, l = ln, oxk = ox / k * .4f, lift = (float)f.Y + oy - (float)f.Sink / .8f; if (Mathf.Abs(m) < .16f) m = .16f * (m < 0 ? -1 : 1);
+            string V = Names[(int)f.Kind] + (f.Back ? "_B" : "_F"); Key = V; var j = Art.Foe[V]; var R = j["root"][0]; float k = (float)Battle.Enemies[(int)f.Kind].Scale * (f.Boss ? (float)Battle.BossSize : f.Elite ? 1.22f : 1), rq = (float)f.Rot, m = (float)f.Turn, sq = (float)f.Squash - br, sx = 1 + sq * .8f, sy = 1 - sq * .95f, l = ln, oxk = ox / k * .4f, lift = (float)f.Y + oy - (float)f.Sink / .8f; if (Mathf.Abs(m) < .16f) m = .16f * (m < 0 ? -1 : 1);
             Vector2 Base(Vector2 p) { float x = (p.x - R.x) * sx + oxk, y = (p.y - R.y) * sy; var r = Rot(new Vector2(x, y), Vector2.zero, l * Ss(0, -420, y)); r.x *= m; if (rq != 0) r = Rot(r, new Vector2(0, -330), rq); return spot(r.x * k + jitter, -r.y * k + lift * .8f); }
             foreach (var n in Art.Order[V])
             {

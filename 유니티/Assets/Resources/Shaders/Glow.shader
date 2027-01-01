@@ -9,6 +9,7 @@ CGINCLUDE
    else if (S == 5) { float s = exp(-abs(v.x) * 3.4) * exp(-abs(v.y) * (90. + 60. * abs(v.x))) + .55 * exp(-abs(v.y) * 7.) * exp(-abs(v.x) * 110.); c = (k.rgb * s * 2. + s * s * 1.6 + k.rgb * exp(-r * r * 70.) * 1.1 + exp(-r * r * 380.) * 3.) * smoothstep(1., .6, r); }
    else if (S == 8) { float y = v.y * .5 + .5, nn = fbm(float2(v.x * 2.4 + sd, y * 2. - _T * .05)), w = (1. - abs(v.x + (nn - .45) * .7 * y)) * pow(max(1. - y, 0.), .55); c = heat(smoothstep(.2, .75, w * (.55 + nn)), k.rgb) * (1. - t); }
    else if (S == 13) { float an = frac(a / 6.2832 + .75); c = k.rgb * exp(-pow((r - .92) * z.w, 2.)) * 1.6 * (step(an, t) + .13); }
+   else if (S == 15) c = k.rgb * max(0., exp(-v.y * v.y * 6.) - .0025) * 1.5; // 잘게 나눈 고리의 한 마디
    else if (S == 14) { float y = v.y, p = 0., am = .42, fq = 1.6; for (int j = 0; j < 5; j++) { p += (n(float2(y * fq + sd * (j + 1.), sd + floor(t * 7.))) - .5) * am; am *= .55; fq *= 2.2; } p *= smoothstep(-1., -.75, y); float d = abs(v.x - p); c = (k.rgb * (exp(-d * 13.) * .7 + exp(-d * 46.) * 1.8) + exp(-d * 120.) * 3.) * (1. - t) * (1. - t); }
    float hide = z.w < 0. ? 1. - RTX(_TC, suv(i.px)).a * .86 : 1.; return float4(c * k.a * hide, 1.); }
   // 납작한 금화와 발밑 어둠

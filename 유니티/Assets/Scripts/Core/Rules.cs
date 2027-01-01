@@ -22,13 +22,17 @@ namespace Pact
     [Serializable] public sealed class HeroGrowth
     {
         public int Will, Dodge, Parry;                                          // 기술
-        public int React, Dash, Evade, Life, Spirit, Talk;                      // 수련
+        public int React, Dash, Evade, Life, Spirit;                            // 수련
+        public int Charm, Insight, Nerve, Calm;                                 // 화술. 카리스마, 통찰, 담력, 평정심
+        public int Talk;                                                        // 예전 저장에만 있는 값. 불러올 때 화술로 옮긴다
+        public void Upgrade() { if (Talk > 0) { Charm = Math.Max(Charm, Talk); Insight = Math.Max(Insight, Talk - 1); Talk = 0; } }
+        public HeroGrowth Clone() => (HeroGrowth)MemberwiseClone();
     }
 
     /// <summary>시간은 모두 60분의 1초 단위다.</summary>
     public sealed class HeroStat
     {
-        public int Hp, Dash, Guard, Gap, Perfect, Safe, Cd, Will, Talk; public double Glare, Speed, Slide, Back, Deep, Ease;
+        public int Hp, Dash, Guard, Gap, Perfect, Safe, Cd, Will; public double Glare, Speed, Slide, Back, Deep, Ease;
         public bool Firm, Breath, Calm, Last, Shade, Opening, Still, Wide, Chain, Relight;
     }
 
@@ -88,7 +92,7 @@ namespace Pact
             Speed = w.Dodge > 0 ? 1.1 : 1, Slide = w.Dodge > 1 ? 1.25 : 1, Shade = w.Dodge > 2, Opening = w.Dodge > 3, Still = w.Dodge > 4,
             Safe = 15 + w.Evade, Cd = 48 - 2 * w.Evade, Dash = 1 + w.Dash, Guard = 12 + w.React,
             Gap = new[] { 36, 34, 31, 28, 26, 24 }[w.React], Perfect = new[] { 6, 6, 7, 7, 8, 8 }[w.React],
-            Wide = w.Parry > 0, Back = w.Parry > 1 ? 1.6 : 1, Deep = w.Parry > 2 ? 1.25 : 1, Chain = w.Parry > 3, Relight = w.Parry > 4, Will = 4 * w.Spirit, Talk = w.Talk
+            Wide = w.Parry > 0, Back = w.Parry > 1 ? 1.6 : 1, Deep = w.Parry > 2 ? 1.25 : 1, Chain = w.Parry > 3, Relight = w.Parry > 4, Will = 4 * w.Spirit
         };
 
         public static int DepthOf(int region, int stage) => region * 2 + stage;
@@ -99,10 +103,11 @@ namespace Pact
         };
 
         static readonly int[] CoreCost = { 80, 200, 360 }, NodeCost = { 50, 110, 220 }, DeepCost = { 90, 170, 280 }, SkillCost = { 50, 70, 100, 140, 190, 250 };
+        static readonly int[] Speech = { 40, 70, 110, 160 };
         static readonly Dictionary<string, int[]> Train = new Dictionary<string, int[]>
         {
             ["React"] = new[] { 40, 70, 110, 160, 220 }, ["Dash"] = new[] { 120, 280 }, ["Evade"] = new[] { 40, 70, 110, 160, 220 },
-            ["Life"] = new[] { 50, 80, 120, 170, 230 }, ["Spirit"] = new[] { 40, 70, 110, 160, 220 }, ["Talk"] = new[] { 50, 90, 140, 200 }
+            ["Life"] = new[] { 50, 80, 120, 170, 230 }, ["Spirit"] = new[] { 40, 70, 110, 160, 220 }, ["Charm"] = Speech, ["Insight"] = Speech, ["Nerve"] = Speech, ["Calm"] = Speech
         };
         public static int DemonCost(int slot, int rank) => Core[slot] > 0 ? CoreCost[Core[slot] - 1] : (slot > 6 ? DeepCost : NodeCost)[rank];
         public static int HeroSkillCost(int j) => SkillCost[j];
@@ -119,7 +124,7 @@ namespace Pact
             return Math.Max(0, m - cut);
         }
         public static int HeroMind(HeroGrowth w, int candles = 0) =>
-            12 + 2 * candles + 3 * w.Will + 2 * w.Dodge + 2 * w.Parry + 2 * w.React + 3 * w.Dash + 2 * w.Evade + 2 * w.Life + 4 * w.Spirit + 3 * w.Talk;
+            12 + 2 * candles + 3 * w.Will + 2 * w.Dodge + 2 * w.Parry + 2 * w.React + 3 * w.Dash + 2 * w.Evade + 2 * w.Life + 4 * w.Spirit + w.Charm + w.Insight + w.Nerve + 2 * w.Calm;
         /// <summary>하루가 지날 때 악마가 억지로 말을 걸 확률. gap = 악마의 정신력 - 주인공의 정신력.</summary>
         public static double CallChance(int gap) => gap > 0 ? Math.Min(.9, .2 + .07 * gap) : 0;
         /// <summary>계약이 길수록 커지는 배율. 첫날 1배에서 천천히 늘고 2배를 넘지 않는다.</summary>
