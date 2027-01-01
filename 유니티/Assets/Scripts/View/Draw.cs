@@ -35,6 +35,13 @@ namespace Pact
             int o = qp.Count; qp.Add(a); qp.Add(b); qp.Add(c); qp.Add(d); qu.Add(new Vector2(-1, -1)); qu.Add(new Vector2(1, -1)); qu.Add(new Vector2(-1, 1)); qu.Add(new Vector2(1, 1));
             var C = new Vector4(rgb.r, rgb.g, rgb.b, alpha); var Q = new Vector4(kind, t, seed, e); for (int i = 0; i < 4; i++) { qc.Add(C); qm.Add(Q); } qi.Add(o); qi.Add(o + 1); qi.Add(o + 2); qi.Add(o + 1); qi.Add(o + 3); qi.Add(o + 2);
         }
+        /// <summary>땅에 눕힌 이펙트. 바닥의 원과 똑같은 원근으로 보이도록 잘게 나눠 그린다. 그림 속 타원은 세로가 절반이므로 두 배로 편다.</summary>
+        public void Lay(float x, float y, float z, float H, Color rgb, float alpha, float frame, float over)
+        {
+            const int n = 12; int o = qp.Count; var C = new Vector4(rgb.r, rgb.g, rgb.b, alpha); var Q = new Vector4(frame, over, 0, 0);
+            for (int j = 0; j <= n; j++) for (int i = 0; i <= n; i++) { float u = i * 2f / n - 1, v = (j * 2f / n - 1) * .9f; qp.Add(Proj(x + u * H, y, z + v * H * 2)); qu.Add(new Vector2(u, v)); qc.Add(C); qm.Add(Q); }
+            for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) { int a = o + j * (n + 1) + i; qi.Add(a); qi.Add(a + 1); qi.Add(a + n + 1); qi.Add(a + 1); qi.Add(a + n + 2); qi.Add(a + n + 1); }
+        }
         /// <summary>카메라를 바라보는 네모.</summary>
         public void Board(float x, float y, float z, float w, float h, Color c, float a, float kind, float t = 0, float seed = 0, float e = 0) { var q = Proj(x, y, z); Flat(q.x, q.y, w * q.z, h * q.z, c, a, kind, t, seed, e); }
         public void Flat(float x, float y, float w, float h, Color c, float a, float kind, float t = 0, float seed = 0, float e = 0) => Quad(new Vector2(x - w, y + h), new Vector2(x + w, y + h), new Vector2(x - w, y - h), new Vector2(x + w, y - h), c, a, kind, t, seed, e);

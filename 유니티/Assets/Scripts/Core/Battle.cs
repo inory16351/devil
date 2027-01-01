@@ -6,9 +6,9 @@ namespace Pact
 {
     public enum HeroState { Idle, Parry, Command, Dodge, Hurt }
     public enum FoeState { Spawn, Idle, Wind, Act, Recover, Stagger, Grab, Dead }
-    public enum FoeKind { Sheep, Owl, Judge, Crow, Tailor, Spider, Ink, Book }
-    public enum MarkKind { Slam, Bolt, Ink, Bite }
-    public enum Tone { Demon, Parry, Dodge, Danger, Elite }
+    public enum FoeKind { Sheep, Owl, Judge, Crow, Tailor, Spider, Ink, Book, Cradle, Quilt, Pillow, Guillo, Jury, Hound, Dancer, Thimble, Hour, Eraser, Type, Stamp }
+    public enum MarkKind { Slam, Bolt, Ink, Bite, Blade, Sand }
+    public enum Tone { Demon, Parry, Dodge, Danger, Elite, Dread }
 
     public sealed class HeroBody
     {
@@ -27,7 +27,7 @@ namespace Pact
     }
 
     public sealed class Mark { public Foe F; public double X, Z, R, L, T; public MarkKind Kind; public double Seed; public bool Done; public object Plan; public bool Planned; }
-    public sealed class Shot { public Foe F; public string Kind; public double X, Y, Z, Vx, Vz, T, L = 130, R = 30, Seed; public bool Sway, Lob, Done, Passed; public object Plan; public bool Planned; }
+    public sealed class Shot { public Foe F; public string Kind; public double X, Y, Z, Vx, Vz, T, L = 130, R = 30, Seed; public bool Sway, Lob, Done, Passed, Back; public double Home, Spent; public object Plan; public bool Planned; }
 
     /// <summary>화면이 그릴 이펙트 하나. 시트 이름과 자리만 정하고 그리는 일은 View가 맡는다.</summary>
     public sealed class FxEvent
@@ -76,6 +76,18 @@ namespace Pact
             new EnemyDef { Scale = .19, Hp = 5, Wind = 28, Recover = 54, Far = 340, Speed = 3, Shadow = 62, Duration = 42 },
             new EnemyDef { Scale = .205, Hp = 6, Wind = 36, Recover = 56, Far = 320, Speed = 2, Shadow = 52, Duration = 26 },
             new EnemyDef { Scale = .21, Hp = 7, Wind = 28, Recover = 50, Far = 230, Speed = 3, Shadow = 58, Duration = 40, LockAt = 8 },
+            new EnemyDef { Scale = .20, Hp = 7, Wind = 52, Recover = 62, Far = 240, Speed = 1.5, Shadow = 66, Duration = 46 },
+            new EnemyDef { Scale = .20, Hp = 5, Wind = 30, Recover = 62, Far = 320, Speed = 2.1, Shadow = 46, Fly = 22, Duration = 50 },
+            new EnemyDef { Scale = .185, Hp = 5, Wind = 36, Recover = 70, Far = 330, Speed = 2.2, Shadow = 48, Duration = 24 },
+            new EnemyDef { Scale = .225, Hp = 9, Wind = 46, Recover = 60, Far = 300, Speed = 1.6, Shadow = 56, Duration = 70 },
+            new EnemyDef { Scale = .225, Hp = 7, Wind = 40, Recover = 62, Far = 360, Speed = 1.3, Shadow = 54, Duration = 80 },
+            new EnemyDef { Scale = .19, Hp = 6, Wind = 38, Recover = 66, Far = 270, Speed = 3.2, Shadow = 60, Duration = 14, Line = 40 },
+            new EnemyDef { Scale = .205, Hp = 5, Wind = 38, Recover = 64, Far = 300, Speed = 2.4, Shadow = 50, Duration = 64 },
+            new EnemyDef { Scale = .20, Hp = 8, Wind = 42, Recover = 58, Far = 250, Speed = 2, Shadow = 50, Duration = 22, Line = 30 },
+            new EnemyDef { Scale = .205, Hp = 6, Wind = 44, Recover = 66, Far = 350, Speed = 1.5, Shadow = 50, Duration = 98 },
+            new EnemyDef { Scale = .225, Hp = 10, Wind = 48, Recover = 66, Far = 240, Speed = 1.5, Shadow = 70, Duration = 50, LockAt = 14 },
+            new EnemyDef { Scale = .195, Hp = 5, Wind = 34, Recover = 62, Far = 350, Speed = 2.1, Shadow = 48, Duration = 44 },
+            new EnemyDef { Scale = .215, Hp = 7, Wind = 36, Recover = 58, Far = 250, Speed = 2.6, Shadow = 50, Duration = 78, LockAt = 10 },
         };
 
         readonly Rng rnd; double token = 60, spawnT, pairT; int spawned, elites, nextId, roomHits, nextLane; bool over;
@@ -91,7 +103,7 @@ namespace Pact
         // ---------- 방의 진행 ----------
         void Enter()
         {
-            var n = Node; Foes.Clear(); Marks.Clear(); Shots.Clear(); pend = null; ResetDemon(); token = 70; spawned = left = 0; Open = 0; Locked = false; roomHits = 0; spawnT = 50; pairT = 0;
+            var n = Node; Foes.Clear(); Marks.Clear(); Shots.Clear(); Waves.Clear(); pend = null; ResetDemon(); token = 70; spawned = left = 0; Open = 0; Locked = false; roomHits = 0; spawnT = 50; pairT = 0;
             Room = new Room(RunSeed + Layer * .913 + Lane * .371, Math.Max(1, n.To.Count), n.Kind, Layer, n.Hard, Depth.More); Spot = Room.Fields[0]; Meet();
             P.X = Room.Entry[0]; P.Z = Room.Entry[1] + 50; P.Mx = P.Mz = P.Vx = P.Vz = 0; Set(HeroState.Idle); OnRoom?.Invoke();
         }
@@ -124,6 +136,8 @@ namespace Pact
             while (q.Count > 0) { int c = q.Dequeue(); order.Add(c); for (int i = 0; i < n; i++) if (prev[i] == -2 && (Room.Fields[i].From == c || Room.Fields[c].From == i)) { prev[i] = c; q.Enqueue(i); } }
             goal = order.FindIndex(i => !Room.Fields[i].Done); goal = goal >= 0 ? order[goal] : last; if (goal == at) { if (!Spot.Done) return new[] { Spot.X, Spot.Z }; return Room.Exits[exit % Room.Exits.Count]; }
             while (prev[goal] != at) goal = prev[goal]; var t = Room.Fields[goal]; var m = (Room.Fields[at].From == goal ? Spot : t).Bend; double d = M.Hypot(P.X - m[0], P.Z - m[1]);
+            double Off(double ax, double az, double bx, double bz) { double ux = bx - ax, uz = bz - az, k = M.Clamp(((P.X - ax) * ux + (P.Z - az) * uz) / Math.Max(1, ux * ux + uz * uz)); return M.Hypot(P.X - ax - ux * k, P.Z - az - uz * k); }
+            if (Spot.Far(P.X, P.Z) >= 1 && Math.Min(Off(Spot.X, Spot.Z, m[0], m[1]), Off(m[0], m[1], t.X, t.Z)) > 260) return new[] { Spot.X, Spot.Z }; // 다른 길로 들어섰으면 먼저 필드로 돌아온다
             if (Spot.Far(P.X, P.Z) < 1 && d > 130 || d > 130 && M.Hypot(P.X - Spot.X, P.Z - Spot.Z) < M.Hypot(m[0] - Spot.X, m[1] - Spot.Z)) return m; return new[] { t.X, t.Z };
         }
         void Flow()
@@ -215,7 +229,7 @@ namespace Pact
             ParryNodes(f, perfect);
             if (!shot && f.State != FoeState.Dead) { Stagger(f, 90, true); f.X = P.X + dx * Math.Max(n, 96); f.Z = P.Z + dz * Math.Max(n, 80); f.Vx = dx * (perfect ? 10 : 7); f.Vz = dz * (perfect ? 8 : 6); f.Vq = -.14; f.Flash = 1; f.Y = Math.Max(f.Y, 4); f.Vy = perfect ? 6.5 : 4.5; f.Vr = (dx > 0 ? 1 : -1) * (perfect ? .10 : .06); }
             else { if (f.State != FoeState.Dead) Stagger(f, 80, true); f.Flash = .6; }
-            Marks.RemoveAll(m => m.F == f); int power = perfect ? 2 : 1; if (perfect && S.Show && full >= S.Calls) { full = 0; power = 4; } Call(f, power); OnSound?.Invoke(perfect ? "perfect" : "good", 1); OnHero?.Invoke(perfect ? "perfect" : "good");
+            Marks.RemoveAll(m => m.F == f); Waves.RemoveAll(w => w.F == f); int power = perfect ? 2 : 1; if (perfect && S.Show && full >= S.Calls) { full = 0; power = 4; } Call(f, power); OnSound?.Invoke(perfect ? "perfect" : "good", 1); OnHero?.Invoke(perfect ? "perfect" : "good");
         }
         void Just(Foe f)
         {
@@ -224,7 +238,7 @@ namespace Pact
         }
         void HurtHero(Foe f, double x, double z)
         {
-            HurtNodes(f); Set(HeroState.Hurt); P.Hp -= Depth.Hurt; Result.Hits++; roomHits++; if (f != null) f.HitMe = true; double dx = P.X - x, dz = P.Z - z; if (dx == 0) dx = rnd.Range(-1, 1); if (dz == 0) dz = -.5; double n = M.Hypot(dx, dz); Face(-dx, -dz); double v = Hero.Firm ? 5 : 11; P.Vx = dx / n * v; P.Vz = dz / n * v;
+            Foul(f, "ehurt", P.X, 58, P.Z - 6, 27, 22); HurtNodes(f); Set(HeroState.Hurt); P.Hp -= Depth.Hurt; Result.Hits++; roomHits++; if (f != null) f.HitMe = true; double dx = P.X - x, dz = P.Z - z; if (dx == 0) dx = rnd.Range(-1, 1); if (dz == 0) dz = -.5; double n = M.Hypot(dx, dz); Face(-dx, -dz); double v = Hero.Firm ? 5 : 11; P.Vx = dx / n * v; P.Vz = dz / n * v;
             Stop(9); OnShake?.Invoke(.75, dx / n, dz / n); P.Flash = 1; OnSound?.Invoke("hurt", 1); OnHero?.Invoke("hurt"); if (P.Hp <= 0) Fallen();
         }
         void Stop(int n) => Freeze = Math.Max(Freeze, n);
@@ -239,7 +253,7 @@ namespace Pact
             if (P.Buffer > 0 && --P.Buffer == 0) P.Queued = '\0'; if (P.Queued != '\0') Act(P.Queued);
             double iN = M.Hypot(InputX, InputZ); if (iN > 1) { InputX /= iN; InputZ /= iN; iN = 1; }
             Fields(dt);
-            TickFoes(dt); TickMarks(dt); TickShots(dt);
+            TickFoes(dt); TickMarks(dt); TickShots(dt); TickWaves(dt);
             if (pend != null && (pend.T -= 1) <= 0) { var p = pend; pend = null; HurtHero(p.F, p.X, p.Z); if (over) return; }
             if (dodged) { dodged = false; DodgeTrigger(); } TickDemon(dt); if (giant != null) TickGiant(Math.Max(dt, .55)); TickHero(dt, iN); TickLeash(dt);
             foreach (var f in Foes) if (f.State != FoeState.Grab) Room.Keep(ref f.X, ref f.Z, 30);

@@ -15,7 +15,7 @@ namespace Pact
         static readonly string[] Regions = { "안식", "심판", "수명", "기록" }, Growth = { "계약 직후", "중간", "완성" };
         static readonly int[][] Ranks = { new int[10], new[] { 1, 1, 1, 1, 0, 0, 0, 0, 0, 0 }, new[] { 3, 3, 1, 3, 3, 3, 1, 3, 3, 1 } };
         static HeroGrowth Grown(int g) => g == 0 ? new HeroGrowth() : g == 1 ? new HeroGrowth { Will = 2, Dodge = 2, Parry = 2, React = 2, Dash = 1, Evade = 2, Life = 2, Charm = 3, Insight = 1, Nerve = 2, Calm = 1 } : new HeroGrowth { Will = 6, Dodge = 5, Parry = 5, React = 5, Dash = 2, Evade = 5, Life = 5, Charm = 4, Insight = 4, Nerve = 4, Calm = 4 };
-        Battle battle; BattleView view; Sound sound; Screens screens; Canvas menu, pause, chart; RunChart map; EventPanel panel; Text resultText; float acc, endT, mapHold; int demon, region, stage = 1, grown; bool auto, practice; int autoN; string shotDir, tourDir; int shotEvery, monkey; float seedArg = -1; bool shotDemon; Pilot pilot;
+        Battle battle; BattleView view; Sound sound; Screens screens; Canvas menu, pause, chart; RunChart map; EventPanel panel; Text resultText; float acc, endT, mapHold; int demon, region, stage = 1, grown; bool auto, practice; int autoN; string shotDir, tourDir; int shotEvery, monkey; float seedArg = -1; bool shotDemon, shotFoe; bool Skip => shotDemon && !view.DemonOut || shotFoe && !view.FoulOut; Pilot pilot;
 
         void Awake()
         {
@@ -23,16 +23,16 @@ namespace Pact
             if (tourDir != null || monkey > 0) PlayerPrefs.DeleteAll(); chart = Ui.Canvas("지도", 3); map = Shape.New<RunChart>(Ui.Stage(chart), 0, 0, 1280, 720); chart.gameObject.SetActive(false); BuildMenu(); Show(menu, false); screens = new Screens(sound, Mathf.Clamp(Screen.height, 720, 1440), tourDir != null || monkey > 0 ? 5 : 0) { Practice = () => { practice = true; screens.Visible = false; Show(menu, true); } }; screens.Fight = b => { practice = false; Begin(b); };
             if (auto) StartRun(); else { screens.Start(); if (tourDir != null) StartCoroutine(Tour()); else if (monkey > 0) StartCoroutine(Monkey()); }
         }
-        // 화면 없이 확인할 때 쓰는 실행 인자: -auto -demon 0 -region 1 -grown 2 -shots 폴더 -every 30 -frames 1800, 화면 훑기는 -tour 폴더, 단추를 아무거나 누르는 시험은 -monkey 횟수
+        // 화면 없이 확인할 때 쓰는 실행 인자: -auto -demon 0 -region 1 -grown 2 -shots 폴더 -every 30 -frames 1800, 적 한 종만 부르기 -foe 번호, 화면 훑기는 -tour 폴더, 단추를 아무거나 누르는 시험은 -monkey 횟수
         void Args()
         {
             var a = Environment.GetCommandLineArgs(); string V(string k) { int i = Array.IndexOf(a, k); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; } int N(string k, int d) => int.TryParse(V(k), out var n) ? n : d;
-            auto = Array.IndexOf(a, "-auto") >= 0; demon = N("-demon", 0); region = N("-region", 0); stage = N("-stage", 1); grown = N("-grown", 0); shotDir = V("-shots"); shotEvery = N("-every", 30); autoN = N("-frames", 1800); seedArg = N("-seed", -1); shotDemon = Array.IndexOf(a, "-demonshots") >= 0; tourDir = V("-tour"); monkey = N("-monkey", 0); // demonshots: 악마가 나와 있는 장면만 찍는다
+            auto = Array.IndexOf(a, "-auto") >= 0; demon = N("-demon", 0); region = N("-region", 0); stage = N("-stage", 1); grown = N("-grown", 0); shotDir = V("-shots"); shotEvery = N("-every", 30); autoN = N("-frames", 1800); seedArg = N("-seed", -1); shotDemon = Array.IndexOf(a, "-demonshots") >= 0; shotFoe = Array.IndexOf(a, "-foeshots") >= 0; tourDir = V("-tour"); monkey = N("-monkey", 0); // demonshots: 악마가 나와 있는 장면만, foeshots: 적의 공격이 보이는 장면만 찍는다
         }
         void StartRun() { practice = true; Begin(new Battle((DemonKind)demon, Ranks[grown], 0, Grown(grown), region, stage, seedArg >= 0 ? seedArg : UnityEngine.Random.value * 9000 + 1)); }
         void Begin(Battle b)
         {
-            view?.Dispose(); panel?.Dispose(); battle = b; b.Deck = Art.Text.events; panel = new EventPanel(b); view = new BattleView(battle, sound, auto ? 720 : Mathf.Clamp(Screen.height, 720, 1440)); pilot = auto ? new Pilot(7) : null; map.B = battle; map.Proj = view.Project; battle.Begin(); if (auto && Array.IndexOf(Environment.GetCommandLineArgs(), "-boss") >= 0) battle.JumpToBoss(); Show(menu, false); Show(pause, false); chart.gameObject.SetActive(true); acc = 0; endT = 0;
+            view?.Dispose(); panel?.Dispose(); battle = b; b.Deck = Art.Text.events; panel = new EventPanel(b); view = new BattleView(battle, sound, auto ? 720 : Mathf.Clamp(Screen.height, 720, 1440)); pilot = auto ? new Pilot(7) : null; map.B = battle; map.Proj = view.Project; battle.Begin(); if (auto && Array.IndexOf(Environment.GetCommandLineArgs(), "-boss") >= 0) battle.JumpToBoss(); { int q = Array.IndexOf(Environment.GetCommandLineArgs(), "-foe"); if (auto && q >= 0) battle.Only = (FoeKind)int.Parse(Environment.GetCommandLineArgs()[q + 1]); } Show(menu, false); Show(pause, false); chart.gameObject.SetActive(true); acc = 0; endT = 0;
         }
         void End(string msg) { var r = battle.Result; view.Dispose(); panel.Dispose(); panel = null; view = null; battle = null; map.B = null; chart.gameObject.SetActive(false); Show(pause, false); acc = 0; if (practice) { resultText.text = msg; Show(menu, true); } else screens.Finished(r); }
         void Update()
@@ -56,7 +56,7 @@ namespace Pact
         int autoF; void AutoStep()
         {
             for (int i = 0; i < shotEvery && autoF < autoN; i++, autoF++) { pilot.Drive(battle); view.Step(); }
-            Chart(false); if (!shotDemon || view.DemonOut) view.Render(); if (shotDir != null && (!shotDemon || view.DemonOut)) { Directory.CreateDirectory(shotDir); var o = RenderTexture.active; RenderTexture.active = view.Out; var t = new Texture2D(view.Out.width, view.Out.height, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, t.width, t.height), 0, 0); RenderTexture.active = o; File.WriteAllBytes(Path.Combine(shotDir, $"{autoF:00000}.png"), t.EncodeToPNG()); Destroy(t); }
+            Chart(false); if (!Skip) view.Render(); if (shotDir != null && !Skip) { Directory.CreateDirectory(shotDir); var o = RenderTexture.active; RenderTexture.active = view.Out; var t = new Texture2D(view.Out.width, view.Out.height, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, t.width, t.height), 0, 0); RenderTexture.active = o; File.WriteAllBytes(Path.Combine(shotDir, $"{autoF:00000}.png"), t.EncodeToPNG()); Destroy(t); }
             if (autoF >= autoN || battle.Result.Finished) { Debug.Log($"자동 진행 끝: {autoF}프레임, 처치 {battle.Result.Kills}, 맞음 {battle.Result.Hits}, 완벽 {battle.Perfects}, 방 {battle.Layer}, 이김 {battle.Result.Won}"); Application.Quit(); }
         }
 
@@ -125,13 +125,13 @@ namespace Pact
     {
         readonly System.Random r; char next; public Pilot(int s) { r = new System.Random(s); }
         sealed class Plan { public string p; }
-        Plan Of(object o) { if (o is Foe f) return (Plan)(f.Plan ?? (f.Plan = New())); if (o is Mark m) return (Plan)(m.Plan ?? (m.Plan = New())); var s = (Shot)o; return (Plan)(s.Plan ?? (s.Plan = New())); }
+        Plan Of(object o) { if (o is Foe f) return (Plan)(f.Plan ?? (f.Plan = New())); if (o is Mark m) return (Plan)(m.Plan ?? (m.Plan = New())); if (o is Wave w) return (Plan)(w.Plan ?? (w.Plan = New())); var s = (Shot)o; return (Plan)(s.Plan ?? (s.Plan = New())); }
         Plan New() => new Plan { p = r.NextDouble() < .9 ? r.NextDouble() < .65 ? "p" : "d" : "x" };
         public void Drive(Battle B)
         {
             if (B.Event != null) { if (B.Picked == null) B.Choose(r.Next(B.Event.o.Length)); B.Leave(); return; }
             var P = B.P; B.InputX = B.InputZ = 0; var th = B.Threats(); double tx = Math.Cos(B.Frame * .017) * 230, tz = Math.Sin(B.Frame * .022) * 130; if (next != '\0' && P.Window > 0 && P.Window < 52 && P.T > 4) { B.PressParry(); next = '\0'; }
-            if (th.Count > 0) { var t = th[0]; var q = Of(t.O); var who = t.O as Foe ?? (t.O as Mark)?.F ?? ((Shot)t.O).F; if (who.NoParry && q.p == "p") q.p = "d"; if (q.p != "x" && t.T <= (q.p == "d" ? 6 : 4)) { if (q.p == "d") { B.InputX = P.X > B.Spot.X ? -.8 : .8; B.InputZ = P.Z > B.Spot.Z ? -.6 : .6; B.PressDodge(); next = 'p'; } else B.PressParry(); q.p = "x"; } return; }
+            if (th.Count > 0) { var t = th[0]; var q = Of(t.O); var who = t.O as Foe ?? (t.O as Mark)?.F ?? (t.O as Wave)?.F ?? ((Shot)t.O).F; if (who.NoParry && q.p == "p") q.p = "d"; if (q.p != "x" && t.T <= (q.p == "d" ? 6 : 4)) { if (q.p == "d") { B.InputX = P.X > B.Spot.X ? -.8 : .8; B.InputZ = P.Z > B.Spot.Z ? -.6 : .6; B.PressDodge(); next = 'p'; } else B.PressParry(); q.p = "x"; } return; }
             if (B.Locked) { tx += B.Spot.X; tz += B.Spot.Z; } else { var e = B.Guide(B.Frame / 900); tx = e[0]; tz = e[1]; }
             double dx = tx - P.X, dz = tz - P.Z, n = Math.Sqrt(dx * dx + dz * dz); if (n > 14) { B.InputX = dx / n; B.InputZ = dz / n; }
             if (!B.Spot.Fight && B.Spot.Done && Math.Abs(P.X - B.Spot.X) < 150 && Math.Abs(P.Z - B.Spot.Z) < 120) { double a = P.X - B.Spot.X, b = P.Z - B.Spot.Z, c = a * dz - b * dx > 0 ? 1 : -1, l = Math.Sqrt(a * a + b * b) + 1; B.InputX += -b / l * c; B.InputZ += a / l * c; } // 가운데 놓인 것을 돌아간다

@@ -27,8 +27,10 @@ namespace Pact
             foreach (var i in m.img) { i.tex = Resources.Load<Texture2D>("Art/" + i.n); if (i.tex == null) Debug.LogError("그림 없음: " + i.n); Images[i.n] = i; }
             foreach (var q in m.hero) Hero[q.d] = Points(q.j); foreach (var q in m.foe) { Foe[q.d] = Points(q.j); Order[q.d] = q.z; } foreach (var q in m.fw) Fx[q.n] = q;
             foreach (var t in Resources.LoadAll<Texture2D>("Fx")) { Fx[t.name] = new Frames { n = t.name, f = 36, b = 0 }; Images["fw_" + t.name] = new Img { n = "fw_" + t.name, k = 1, w = t.width, h = t.height, tex = t }; } // 아스트라가 새로 모델링한 이펙트
-            // 보스 네 명의 부위와 관절. 도구/보스_맞추기.py가 만든다
-            foreach (var q in JsonUtility.FromJson<Meta>(Resources.Load<TextAsset>("Boss/meta").text).foe) { Foe[q.d] = Points(q.j); Order[q.d] = q.z; foreach (var n in q.z) { var t = Resources.Load<Texture2D>("Boss/" + q.d + "_" + n); Images[q.d + "_" + n] = new Img { n = q.d + "_" + n, k = 1000f / t.width, w = t.width, h = t.height, st = t.width / 24, tex = t }; } }
+            // 보스 네 명과 새로 더한 적의 부위와 관절. 도구/보스_맞추기.py와 도구/적_맞추기.py가 만든다
+            foreach (string d in new[] { "Boss", "Foe" }) foreach (var q in JsonUtility.FromJson<Meta>(Resources.Load<TextAsset>(d + "/meta").text).foe) { Foe[q.d] = Points(q.j); Order[q.d] = q.z; foreach (var n in q.z) { var t = Resources.Load<Texture2D>(d + "/" + q.d + "_" + n); Images[q.d + "_" + n] = new Img { n = q.d + "_" + n, k = 1000f / t.width, w = t.width, h = t.height, st = t.width / 24, tex = t }; } }
+            foreach (string n in new[] { "pillow", "bobbin", "glyph" }) { var t = Resources.Load<Texture2D>("Foe/shot_" + n); Images[n] = new Img { n = n, k = 1, w = t.width, h = t.height, st = 24, tex = t }; }
+            Battle.Missing.Clear(); for (int i = 0; i < FoeRig.Names.Length; i++) if (!Foe.ContainsKey(FoeRig.Names[i] + "_F")) Battle.Missing.Add((FoeKind)i); // 그림이 아직 없는 적은 나오지 않는다
             Eyes = new Vector2[m.eye.Length / 2]; for (int i = 0; i < Eyes.Length; i++) Eyes[i] = new Vector2(m.eye[i * 2], m.eye[i * 2 + 1]);
             Text = JsonUtility.FromJson<Words>(Resources.Load<TextAsset>("Hub/text").text);
             Body = Resources.Load<Font>("Fonts/NanumMyeongjo"); Title = Resources.Load<Font>("Fonts/NanumMyeongjoBold");

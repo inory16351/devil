@@ -1,9 +1,11 @@
 #!/bin/bash
-# 이펙트 묶음 하나를 아스트라(코덱스)에게 맡긴다: BLENDER=블렌더 PY=파이썬 WORK=작업폴더 bash 맡기기.sh A|B|C|D|E|F ["고칠 점"]
+# 이펙트 묶음 하나를 아스트라(코덱스)에게 맡긴다: BLENDER=블렌더 PY=파이썬 WORK=작업폴더 bash 맡기기.sh A~I ["고칠 점"]
 # 파이썬에는 numpy와 pillow가 있어야 한다. 결과는 $WORK/묶음/fx_묶음.py와 out/이름/00~35.png로 나온다. 눈으로 확인한 뒤 fx_묶음.py를 이 폴더로 옮기고 굽기.sh를 돌린다.
 # 같은 묶음을 다시 부르면 앞서 만든 fx_묶음.py를 지우지 않고 이어서 고친다. 두 번째 인자에 고칠 점을 영어로 적는다.
 H="$(cd "$(dirname "$0")" && pwd)"; J=$1; PY=${PY:-python3}; BLENDER=${BLENDER:-$(command -v blender)}; W=${WORK:-/tmp/빛_작업}/$J
 [ -x "$BLENDER" ] || { echo "BLENDER에 블렌더 경로를 넣어야 한다"; exit 1; }
+# 적의 공격은 화려함보다 알아보기가 먼저다
+FOE="These are ENEMY ATTACKS. Clear visual feedback matters more than showiness: few thick shapes, one dominant silhouette, readable at 60 px, no decorative particles, almost no accent channel, 10-40 ribbons are enough. The impact frames 2-4 must be unmistakable, and the light must be nearly gone by frame 20 so that the next attack can be read (the last frames are only a thin remainder). Follow the silhouettes of the concepts."
 case $J in
 A) N="bite maw tongue ribs hit"; T="bite: fangs must be recognisable, interlocking. maw: ground ellipse 2:1, rim stays while teeth snap shut at frame 2-3. tongue: root at the left edge, thick at the root, tip curls at right; then yanks back left. ribs: make the ribs twice as thick as in the concept.";;
 B) N="coins rain wheel wing flow"; T="coins: eye slit in the coin. rain: ground line y=-2.5, coins bigger than in the concept (width .7), staggered landings frames 1-6. wheel: the chosen sector stays longest. wing: 9 feathers with visible blade shape. flow: horizontal, fits y within +-1.3, thicker than its concept.";;
@@ -11,7 +13,10 @@ C) N="heavy harden pool hand wick"; T="All ground line y=-2.5 except pool (ellip
 D) N="stab spikes nail hammer maiden"; T="spikes ground line y=-2.5. nail: foot at y=-2.5, holds nearly constant from frame 8 to 24, slim. hammer: plain old sledgehammer, solid blocky head of light with handle, NO runes; head visible frames 0-3, afterwards only crescent arc and star. maiden: five nails per side, tips interlock at centre.";;
 E) N="noose strings hug seam curse lull"; T="curse: ground ellipse 2:1 at origin, threads taut, snap one by one. lull: eye closes slowly frames 6-24, soft but sharp-edged. strings: pluck upward frames 2-8. hug: arms with mitten hands readable, cross at frame 3. seam: buttons are rings with four holes.";;
 F) N="crown split ring burst dust"; T="crown ground line y=-2.5. ring: ground ellipse 2:1 at origin, expands 35%->100% by frame 8 with ease-out. dust: small, modest, half the brightness, hugging y=-1.";;
-*) echo "묶음은 A~F"; exit 1;; esac
+G) N="eslam ebite eink ebolt"; T="$FOE eslam, ebite, eink: flat ellipse 2:1 centred at the origin whose crisp bright rim has horizontal radius EXACTLY 3.2 units in frames 2-12 (code scales it to the hit radius), vertical burst parts may rise to y=3.3. ebolt: ground line y=-2.5, foot ellipse rim horizontal radius 2.2, bolt reaches the top border softly.";;
+H) N="edash ethrust ecut eblade"; T="$FOE edash, ethrust, ecut point to +x and are centred at the origin. edash: bow wave near x=1.6, loops nicely while it moves, no long afterglow. ethrust: needle spans x=-3.2..3.2 with the same width everywhere except the tip. ecut: exactly TWO crescent blades crossing like closing scissors, not a pinwheel; second cut two frames later. eblade: ground line y=-2.5, blade rises fast in frames 0-2, sinks back from frame 10, floor slit horizontal half length 2.2.";;
+I) N="ewave esand eblink eshot ehurt"; T="$FOE ewave: flat ellipse 2:1 at the origin; the horizontal radius of its outer edge is EXACTLY 3.3*(f+1)/34 for frame f 0..33 (linear, code syncs it to the hit test), ring stroke about .28 units wide and constant brightness all the time, fading only in frames 31-33, centre empty. esand: ground line y=-2.5, foot ellipse rim horizontal radius 2.2. eblink: vertical, centred at the origin. eshot: SEAMLESS LOOP over frames 0-35 with constant size and brightness (no charge, no fade, frame 35 continues into 0, never black), tip at x=1.5, tail flickers; give it a slim body so that the object drawn on top stays visible. ehurt: centred at the origin.";;
+*) echo "묶음은 A~I"; exit 1;; esac
 mkdir -p "$W/concept"; cp "$H/lk.py" "$H/LK.md" "$H/fx_P.py" "$W/"; cp "$H/작업_지시.md" "$W/SPEC.md"; cp "$H/미리보기.py" "$W/view.py"; cp "$H/검사.py" "$W/check.py"
 I=(); for n in $N; do "$PY" -c "import sys;from PIL import Image;Image.open(sys.argv[1]).save(sys.argv[2])" "$H/../../../이미지/이펙트_시안/빛/$n.jpg" "$W/concept/$n.png"; I+=(-i "concept/$n.png"); done
 [ -n "$2" ] && T="$T REVISION: fx_$J.py already exists from an earlier round; keep what works and fix this: $2"
