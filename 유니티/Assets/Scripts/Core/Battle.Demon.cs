@@ -273,7 +273,7 @@ namespace Pact
         // 현신: 방이 어두워지고 악마가 온몸을 드러내 모든 적을 한꺼번에 친다
         void TickShow(double d)
         {
-            var q = giant; double o = q.T; var S = q.S ??= Stat(); if (o < -8) { var L = Foes.Where(f => f.Alive).ToList(); double n = Math.Max(1, L.Count); q.Cx = L.Sum(f => f.X) / n; q.Mz = L.Sum(f => f.Z) / n; q.Cz = Math.Max(L.Select(f => f.Z).DefaultIfEmpty(P.Z).Max(), P.Z) + 50; q.X = q.Cx; q.Z = q.Cz - 60; }
+            var q = giant; double o = q.T; var S = q.S ??= Stat(); if (o < -8) { var L = Foes.Where(f => f.Alive && Math.Abs(f.X - P.X) < 620 && Math.Abs(f.Z - P.Z) < 420).ToList(); if (L.Count == 0) L = Foes.Where(f => f.Alive).ToList(); double n = Math.Max(1, L.Count); q.Cx = M.Clamp(L.Sum(f => f.X) / n, P.X - 380, P.X + 380); q.Mz = M.Clamp(L.Sum(f => f.Z) / n, P.Z - 260, P.Z + 260); /* 화면 밖에서 나타나지 않게 한다 */ q.Cz = Math.Min(Math.Max(L.Select(f => f.Z).DefaultIfEmpty(P.Z).Max(), P.Z) + 50, P.Z + 240); q.X = q.Cx; q.Z = q.Cz - 60; }
             q.Body = true; q.T += d; double t = q.T; int m = q.M; bool At(double n) => o < n && t >= n; q.Dim = M.Out(M.Clamp((t + 12) / 16)) * (1 - M.IO(M.Clamp((t - 74) / 18)));
             foreach (var f in Foes) if (f.Alive && t < 60) { if (f.State != FoeState.Grab) { Stagger(f, 90); f.Vx = f.Vz = 0; } f.T = 0; } Marks.Clear();
             if (At(-6)) { OnSound?.Invoke("maw", 1); Fx("crown", q.Cx, 0, q.Cz + 20, 78, life: 44); }

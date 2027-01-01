@@ -15,7 +15,7 @@ namespace Pact
         static readonly string[] Regions = { "안식", "심판", "수명", "기록" }, Growth = { "계약 직후", "중간", "완성" };
         static readonly int[][] Ranks = { new int[10], new[] { 1, 1, 1, 1, 0, 0, 0, 0, 0, 0 }, new[] { 3, 3, 1, 3, 3, 3, 1, 3, 3, 1 } };
         static HeroGrowth Grown(int g) => g == 0 ? new HeroGrowth() : g == 1 ? new HeroGrowth { Will = 2, Dodge = 2, Parry = 2, React = 2, Dash = 1, Evade = 2, Life = 2, Charm = 3, Insight = 1, Nerve = 2, Calm = 1 } : new HeroGrowth { Will = 6, Dodge = 5, Parry = 5, React = 5, Dash = 2, Evade = 5, Life = 5, Charm = 4, Insight = 4, Nerve = 4, Calm = 4 };
-        Battle battle; BattleView view; Sound sound; Screens screens; Canvas menu, pause, chart; RunChart map; EventPanel panel; Text resultText; float acc, endT, mapHold; int demon, region, stage = 1, grown; bool auto, practice; int autoN; string shotDir, tourDir; int shotEvery, monkey; float seedArg = -1; bool shotDemon, shotFoe; bool Skip => shotDemon && !view.DemonOut || shotFoe && !view.FoulOut; Pilot pilot;
+        Battle battle; BattleView view; Sound sound; Screens screens; Canvas menu, pause, chart; RunChart map; EventPanel panel; Text resultText; float acc, endT, mapHold; int demon, region, stage = 1, grown; bool auto, practice; int autoN; string shotDir, tourDir; int shotEvery, monkey; float seedArg = -1; bool shotDemon, shotFoe, shotForm, shotBody; bool Skip => shotDemon && !view.DemonOut || shotFoe && !view.FoulOut || shotForm && !view.FormOut || shotBody && !view.BodyOut; Pilot pilot;
 
         void Awake()
         {
@@ -27,7 +27,7 @@ namespace Pact
         void Args()
         {
             var a = Environment.GetCommandLineArgs(); string V(string k) { int i = Array.IndexOf(a, k); return i >= 0 && i + 1 < a.Length ? a[i + 1] : null; } int N(string k, int d) => int.TryParse(V(k), out var n) ? n : d;
-            auto = Array.IndexOf(a, "-auto") >= 0; demon = N("-demon", 0); region = N("-region", 0); stage = N("-stage", 1); grown = N("-grown", 0); shotDir = V("-shots"); shotEvery = N("-every", 30); autoN = N("-frames", 1800); seedArg = N("-seed", -1); shotDemon = Array.IndexOf(a, "-demonshots") >= 0; shotFoe = Array.IndexOf(a, "-foeshots") >= 0; tourDir = V("-tour"); monkey = N("-monkey", 0); // demonshots: 악마가 나와 있는 장면만, foeshots: 적의 공격이 보이는 장면만 찍는다
+            auto = Array.IndexOf(a, "-auto") >= 0; demon = N("-demon", 0); region = N("-region", 0); stage = N("-stage", 1); grown = N("-grown", 0); shotDir = V("-shots"); shotEvery = N("-every", 30); autoN = N("-frames", 1800); seedArg = N("-seed", -1); shotDemon = Array.IndexOf(a, "-demonshots") >= 0; shotFoe = Array.IndexOf(a, "-foeshots") >= 0; shotForm = Array.IndexOf(a, "-formshots") >= 0; shotBody = Array.IndexOf(a, "-bodyshots") >= 0; tourDir = V("-tour"); monkey = N("-monkey", 0); // demonshots: 악마가 나와 있는 장면만, foeshots: 적의 공격이 보이는 장면만, formshots: 악마의 형상이 나온 장면만, bodyshots: 온몸을 드러낸 장면만 찍는다
         }
         void StartRun() { practice = true; Begin(new Battle((DemonKind)demon, Ranks[grown], 0, Grown(grown), region, stage, seedArg >= 0 ? seedArg : UnityEngine.Random.value * 9000 + 1)); }
         void Begin(Battle b)
@@ -56,7 +56,7 @@ namespace Pact
         int autoF; void AutoStep()
         {
             for (int i = 0; i < shotEvery && autoF < autoN; i++, autoF++) { pilot.Drive(battle); view.Step(); }
-            Chart(false); if (!Skip) view.Render(); if (shotDir != null && !Skip) { Directory.CreateDirectory(shotDir); var o = RenderTexture.active; RenderTexture.active = view.Out; var t = new Texture2D(view.Out.width, view.Out.height, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, t.width, t.height), 0, 0); RenderTexture.active = o; File.WriteAllBytes(Path.Combine(shotDir, $"{autoF:00000}.png"), t.EncodeToPNG()); Destroy(t); }
+            Chart(false); if (!Skip) view.Render(); if (shotDir != null && !Skip) { Directory.CreateDirectory(shotDir); var o = RenderTexture.active; RenderTexture.active = view.Out; var t = new Texture2D(view.Out.width, view.Out.height, TextureFormat.RGB24, false); t.ReadPixels(new Rect(0, 0, t.width, t.height), 0, 0); RenderTexture.active = o; File.WriteAllBytes(Path.Combine(shotDir, shotForm ? $"{autoF:00000}_{view.FormAt.x:0}_{view.FormAt.y:0}.png" : $"{autoF:00000}.png"), t.EncodeToPNG()); Destroy(t); }
             if (autoF >= autoN || battle.Result.Finished) { Debug.Log($"자동 진행 끝: {autoF}프레임, 처치 {battle.Result.Kills}, 맞음 {battle.Result.Hits}, 완벽 {battle.Perfects}, 방 {battle.Layer}, 이김 {battle.Result.Won}"); Application.Quit(); }
         }
 

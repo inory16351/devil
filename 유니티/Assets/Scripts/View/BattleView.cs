@@ -33,6 +33,8 @@ namespace Pact
         static readonly Color Ember = C(1, .3f, .05f), Cyan = C(.16f, .62f, 1), Blood = C(.95f, .05f, .1f), Gold = C(1, .42f, .08f), Paint = C(.8f, .085f, .045f), Dread = C(.42f, .07f, .95f); // 보라는 패링할 수 없는 공격
         static Color Warn(Foe f) => f.NoParry ? Dread : Paint; static float Wide(Foe f) => (float)Battle.Enemies[(int)f.Kind].Line * (f.Boss ? 1.5f : 1);
         static readonly Color[] SkyA = { C(.045f, .055f, .12f), C(.035f, .03f, .035f), C(.045f, .028f, .038f), C(.03f, .03f, .042f) }, SkyB = { C(.25f, .31f, .47f), C(.32f, .25f, .13f), C(.24f, .155f, .15f), C(.27f, .23f, .16f) }, GroundA = { C(.95f, 1.06f, 1.3f), C(1.12f, .98f, .8f), C(1.25f, 1.02f, .92f), C(1.2f, 1.1f, .88f) }, GroundB = { C(.8f, .9f, 1.15f), C(.62f, .55f, .55f), C(1.08f, .93f, .88f), C(.95f, .92f, .85f) };
+        public bool BodyOut => forms.Any(f => f.e.Rise);
+        public bool FormOut => forms.Any(f => f.t > 3 && f.t < 40); public Vector3 FormAt { get { var f = forms.OrderByDescending(o => o.e.Scale).First(); f.e.At(f.t, out _, out _, out double x, out _, out _, out _); return D.Proj((float)x, 60, (float)f.e.Z); } }
         public bool FoulOut => B.Waves.Count > 0 || B.Shots.Count > 0 || fx.Any(e => Foul(e.e) && e.t >= 1 && e.t < 12);
         public bool DemonOut => forms.Count > 0 || fx.Any(e => e.e.Pri > 1 && e.t >= 0); public Vector3 Project(double x, double y, double z) => D.Proj((float)x, (float)y, (float)z);
         const float Tail = 26; int K => (int)B.Kind; float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
@@ -284,10 +286,10 @@ namespace Pact
         {
             foreach (var f in forms.OrderByDescending(f => f.e.Z).ToList())
             {
-                for (int gh = f.e.Spirit ? 2 : 0; gh >= 0; gh--)
+                // 겹친 잔상은 두 마리로 보여 쓰지 않는다. 지나온 자리는 쉐이더의 꼬리가 맡는다
                 {
-                float ft = f.t - gh * 3; if (ft < 0) continue; // 영체는 지나온 자세를 옅은 잔상으로 끌고 다닌다
-                D.Block.SetFloat("_Sp", f.e.Spirit ? gh == 0 ? 1 : gh == 1 ? .42f : .2f : 0);
+                float ft = f.t;
+                D.Block.SetFloat("_T", ft); D.Block.SetFloat("_Sp", f.e.Spirit ? 1 : 0);
                 var e = f.e; e.At(ft, out int pose, out int M, out double x, out double since, out bool fast, out double speed); string n = "st_" + K + "_" + pose; if (!Art.Has(n)) continue; bool full = pose == 0; var m = Art.Images[n]; float w = m.w * m.k, h = m.h * m.k; var q = D.Proj((float)x, (float)e.Y, (float)e.Z);
                 float z = (float)(full ? Mathf.Min((float)e.Scale, 580 / h) : e.Scale) * q.z, j = full ? 0 : Mathf.Exp(-(float)since / 3.2f), sx = 1 + j * (fast ? .22f : -.07f) + .012f * Mathf.Sin(ft * .22f), sy = 1 - j * (fast ? .10f : -.08f), ax = full ? .62f : .617f, smear = .1f * (pose == 4 ? 1.3f : fast ? .6f : .15f) + Mathf.Min(.05f, (float)speed * .002f);
                 D.Block.SetVector("_P", new Vector4(Mathf.Clamp01(ft / (float)e.In), Mathf.Clamp01((ft - (float)e.Out) / (float)(e.Life - e.Out)), smear, f.seed)); D.Block.SetVector("_C", DemonC[K]); D.Block.SetVector("_Ey", full ? new Vector4(9, 9, 0, 0) : (Vector4)Art.Eyes[K * 8 + pose - 1]); D.Block.SetFloat("_Asp", m.w / (float)m.h); D.Block.SetFloat("_Up", e.Rise ? 1 : 0); var im = m.st; m.st = 4096; D.Sprite(n, p => new Vector2(q.x + (p.x - w * ax) * z * sx * M, q.y + (p.y - h) * z * sy), mForm, 0); m.st = im;
