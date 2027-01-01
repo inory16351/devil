@@ -14,7 +14,7 @@ namespace Pact
     /// <summary>지금 연 노드와 전투 상황으로 계산한 악마의 세기.</summary>
     public sealed class DemonStat
     {
-        public int[] F; public int Tier; public bool Both;
+        public int[] F, G; public int Tier; public bool Both;
         public double Dmg, Area, T, Dot, Big, D, R, P, Pd; public int Num, Calls, Gamble, Revenge, Curse; public double Every; public double[] Parry; public bool Show;
     }
 
@@ -51,6 +51,8 @@ namespace Pact
         static readonly double[] Value = { .25, .20, 0, .25, .15, .20, 0, .15, .10, 0 };
         public static readonly int[] Core = { 0, 0, 1, 0, 0, 0, 2, 0, 0, 3 };
 
+        // 일반 노드 2단계와 3단계에 붙는 발동 조건. 시간은 초 단위다
+        public static readonly double[] TimeEvery = { 7, 5 }, LuckChance = { .35, .5 }, DodgeWait = { 3, 2 }, CalmEvery = { 8, 6 }; public const double LuckEvery = 3;
         public static int FxLevel(int rank, int slot) => slot > 6 ? rank : rank >= 3 ? 2 : rank > 0 ? 1 : 0;
 
         public static DemonStat Demon(int i, int[] ranks, int branch, int kills = 0, double lull = 0, int coins = 0, double still = 0)
@@ -74,7 +76,7 @@ namespace Pact
             if (i == 1) num += core + f[3];
             return new DemonStat
             {
-                F = f, Tier = core, Both = both, Dmg = dmg, Area = area, T = T, Num = num, Dot = dot, Big = big, D = def.Damage * dmg, R = def.Range * area,
+                F = f, G = Enumerable.Range(0, NodeCount).Select(k => Core[k] > 0 || k > 6 || k >= ranks.Length ? 0 : Math.Max(0, ranks[k] - 1)).ToArray(), Tier = core, Both = both, Dmg = dmg, Area = area, T = T, Num = num, Dot = dot, Big = big, D = def.Damage * dmg, R = def.Range * area,
                 P = Math.Min(.6, def.ProcChance * new[] { 1, 1.7, 2.5 }[core]), Pd = def.ProcDamage * dmg, Every = f[7] > 0 ? def.Every[f[7] - 1] : 0,
                 Calls = both ? 2 : 3, Gamble = Is(1, 1), Revenge = 2 * Is(3, 0), Curse = Is(3, 1), Parry = new[] { 0, 1.6, 3.2, 4, 5 }.Select(v => v * dmg).ToArray(), Show = core > 1
             };

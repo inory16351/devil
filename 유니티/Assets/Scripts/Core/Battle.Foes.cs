@@ -16,14 +16,14 @@ namespace Pact
             var kind = RegionFoes[Region][spawned++ % 2]; double bx = 0, bz = 0, best = -1e9;
             for (int i = 0; i < 14; i++)
             {
-                double x = rnd.Range(-900, 900), z = rnd.Range(-420, 430), s = Math.Min(Room.Edge(x, z) * 4, M.Hypot(x - P.X, z - P.Z) * .9); foreach (var o in Foes) s = Math.Min(s, M.Hypot(o.X - x, o.Z - z)); if (s > best) { best = s; bx = x; bz = z; }
+                double ang = rnd.Range(0, 6.283), rad = Math.Sqrt(rnd.Next()) * .84, x = Spot.X + Math.Cos(ang) * rad * Spot.A, z = Spot.Z + Math.Sin(ang) * rad * Spot.C, s = Math.Min(Room.Edge(x, z) * 4, M.Hypot(x - P.X, z - P.Z) * .9); foreach (var o in Foes) s = Math.Min(s, M.Hypot(o.X - x, o.Z - z)); if (s > best) { best = s; bx = x; bz = z; }
             }
-            bool el = elites > 0 && born > 0; if (el) elites--; var E = Enemies[(int)kind];
+            bool el = elites > 0 && Spot.Wave == Spot.Waves.Length - 1; if (el) elites--; var E = Enemies[(int)kind];
             var f = new Foe { Id = nextId++, Kind = kind, X = bx, Z = bz, Elite = el, Hop = rnd.Range(0, 20), M = bx > P.X ? 1 : -1, Phase = rnd.Range(0, 6.3) }; f.Hp = f.MaxHp = E.Hp * Depth.Hp * (el ? 2.2 : 1); f.Turn = f.M; Foes.Add(f);
             if (el) f.Aura = Fx("ring", bx, 1, bz, 38, life: 60, hold: 6, ground: true, follow: f, oy: 1, tone: Tone.Elite);
         }
         void StartWind(Foe f) { token = rnd.Range(14, 38); f.State = FoeState.Wind; f.T = 0; f.Locked = f.Done = false; f.Shot = 0; f.Planned = false; f.Plan = null; f.Y = 0; f.HasLine = false; WindNodes(f); if (Def(f).Line > 0) Lock(f); }
-        double[] Lead(double n) => new[] { M.Clamp(P.X + P.Mx * n * .5, -920, 920), M.Clamp(P.Z + P.Mz * n * .5, -470, 470) };
+        double[] Lead(double n) => new[] { M.Clamp(P.X + P.Mx * n * .5, Spot.X - Spot.A, Spot.X + Spot.A), M.Clamp(P.Z + P.Mz * n * .5, Spot.Z - Spot.C, Spot.Z + Spot.C) };
         void AddMark(Foe f, double x, double z, double r, double l, MarkKind k) => Marks.Add(new Mark { F = f, X = x, Z = z, R = r, L = l, Kind = k, Seed = rnd.Next() });
 
         void Lock(Foe f)
@@ -90,7 +90,7 @@ namespace Pact
                         {
                             f.X += f.Vx * dt; f.Z += f.Vz * dt; double q = Math.Pow(.88, dt); f.Vx *= q; f.Vz *= q; f.Y += f.Vy * dt; f.Vy -= .75 * dt; f.Rot += f.Vr * dt;
                             if (f.Y <= 0) { double h = -f.Vy; f.Y = 0; if (h > 3.2) { f.Vy = h * .42; f.Vq = M.Clamp(h * .018, .05, .2); f.Vr *= .55; f.Vx *= .7; f.Vz *= .7; OnSound?.Invoke("thud", M.Clamp(h / 12)); } else { f.Vy = 0; f.Vr = 0; f.Rot = M.Wrap(f.Rot) * Math.Pow(f.T > 22 ? .86 : .985, dt); } }
-                            f.X = M.Clamp(f.X, -980, 980); f.Z = M.Clamp(f.Z, -490, 490); if (f.State == FoeState.Stagger && f.T > f.Len) { f.State = FoeState.Idle; f.T = 0; } break;
+                            f.X = M.Clamp(f.X, Spot.X - Spot.A, Spot.X + Spot.A); f.Z = M.Clamp(f.Z, Spot.Z - Spot.C, Spot.Z + Spot.C); if (f.State == FoeState.Stagger && f.T > f.Len) { f.State = FoeState.Idle; f.T = 0; } break;
                         }
                 }
                 bool loose = f.State == FoeState.Stagger || f.State == FoeState.Dead || f.State == FoeState.Grab; if (!loose) { f.Rot = M.Wrap(f.Rot) * Math.Pow(.8, dt); f.Vr = 0; }
@@ -120,7 +120,7 @@ namespace Pact
                 if (r == 1 && P.State == HeroState.Dodge) s.Passed = true; else { s.Done = true; s.T = 1e9; }
                 if (r == 0) pend = o;
             }
-            Shots.RemoveAll(s => s.T >= s.L || Math.Abs(s.X) >= 1320 || Math.Abs(s.Z) >= 760);
+            Shots.RemoveAll(s => s.T >= s.L || Math.Abs(s.X - Spot.X) >= 1320 || Math.Abs(s.Z - Spot.Z) >= 760);
         }
 
         /// <summary>곧 닿을 공격 목록. 자동 시험이 쓴다. (남은 시간, 공격, 닿는 자리)</summary>

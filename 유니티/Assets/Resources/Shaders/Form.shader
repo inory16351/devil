@@ -5,7 +5,7 @@ SubShader { Cull Off ZWrite Off ZTest Always Blend One OneMinusSrcAlpha, Zero On
   #pragma vertex vert
   #pragma fragment frag
   #include "Pact.cginc"
-  sampler2D _MainTex, _TC, _TD; float4 _P, _Ey, _C, _Hero, _Amb; float _Asp, _Up;
+  sampler2D _MainTex, _TC, _TD; float4 _P, _Ey, _C, _Hero, _Amb; float _Asp, _Up, _Sp;
   // v는 그림 왼쪽 위가 (0,0)이다
   float4 T(float2 u) { return tex2Dlod(_MainTex, float4(saturate(u.x), 1. - saturate(u.y), 0, 1)); }
   float A(float2 u) { float2 b = step(0., u) * step(u, 1.); return T(u).a * b.x * b.y; }
@@ -15,5 +15,8 @@ SubShader { Cull Off ZWrite Off ZTest Always Blend One OneMinusSrcAlpha, Zero On
    float e = .0045, rim = a * (1. - min(A(v + float2(-e, -e * _Asp)), A(v + float2(e * .4, -e * _Asp * 1.4)))); float g0 = in_ * out_, body = a * g0, tail = max(0., sm - a) * g0;
    float3 col = s.rgb * lerp(.85, 1.22, a); col = lerp(col, col * c * 1.1, .08); col *= lerp((float3)1., _Amb.rgb, .7); col = lerp(col, _Amb.rgb * .42, .08); col = lerp(col, c * 1.05, smoothstep(.3, .8, rim) * (.18 + .62 * smoothstep(.45, .95, U ? 1. - v.y : v.x)));
    float2 qe = (v - _Ey.xy) * float2(_Asp, 1.); float eye = exp(-dot(qe * 30., qe * 30.)) * g0 * (1. - p.y); float3 tc = lerp(float3(.030, .018, .040), c * .8, step(.86, st) * .8); float al = max(body, tail * .92); float3 r = lerp(tc, col, step(.5, body)) * al + c * eye * .9 + float3(1., .8, .7) * eye * eye * .7;
+   // 영체: 안이 비치고 가장자리가 밝게 타오르며, 지나온 쪽으로 빛이 길게 끌린다
+   if (_Sp > 0.) { float lum = dot(s.rgb, float3(.3, .55, .15)), e2 = .011, wide = a * (1. - min(min(A(v + float2(-e2, 0.)), A(v + float2(e2, 0.))), min(A(v + float2(0., -e2 * _Asp)), A(v + float2(0., e2 * _Asp))))); float3 hot = lerp(c, (float3)1., .45);
+     float g1 = body * (.35 + .65 * smoothstep(.97, .50, v.y)); r = (col * .55 + c * (.25 + .9 * lum)) * g1 + hot * (rim * .9 + wide * .55) * g1 + c * tail * (.35 + .5 * st) * smoothstep(.97, .6, v.y) + hot * eye * 1.6; al = (body * .62 + tail * .12) * smoothstep(.97, .55, v.y); r *= _Sp; al *= _Sp; }
    float2 w = suv(i.px); float4 D = RTX(_TD, w); float key = RTX(_TC, w).a * step(.5, D.b / max(D.a, .001)); float hm = 1. - .90 * key * smoothstep(1., .8, length((i.px - _Hero.xy) / _Hero.z * float2(1.5, 1.))); return float4(r, al) * hm; }
   ENDCG } } }

@@ -8,7 +8,7 @@ namespace Pact
     /// <summary>화면 좌표(1280x720)로 그림을 그리는 도구. 위에서 비스듬히 내려다보는 카메라 계산도 여기 있다.</summary>
     public sealed class Draw
     {
-        public const float W = 1280, H = 720, ST = .7578425f, CT = .6524375f, Dist = 1080, CY = 392, BaseZoom = .54f;
+        public const float W = 1280, H = 720, ST = .7578425f, CT = .6524375f, Dist = 1080, CY = 392, BaseZoom = .47f;
         public float CamX, CamZ, Zoom = BaseZoom, OffX, OffY; public CommandBuffer Cmd; /// 은신처처럼 다른 카메라를 쓸 때 끼운다
         public Func<float, float, float, Vector3> Map;
         readonly List<Mesh> pool = new List<Mesh>(); int used; readonly List<Vector3> pos = new List<Vector3>(); readonly List<Vector2> uv = new List<Vector2>(); readonly List<Vector4> col = new List<Vector4>(), par = new List<Vector4>(); readonly List<int> tri = new List<int>();
@@ -20,7 +20,7 @@ namespace Pact
 
         /// <summary>땅 위의 점을 화면 좌표로 바꾼다. z는 그 자리의 배율이다.</summary>
         public Vector3 Proj(float x, float y, float z)
-        { if (Map != null) return Map(x, y, z); float dx = x - CamX, dz = z - CamZ, s = Dist / (Dist + dz * CT - y * ST) * Zoom; return new Vector3(640 + dx * s + OffX, CY - (dz * ST + y * CT) * s + OffY, s); }
+        { if (Map != null) return Map(x, y, z); float dx = x - CamX, dz = z - CamZ, s = Dist / (Dist + dz * CT) * Zoom; /* 높이로는 크기를 바꾸지 않는다. 서 있는 그림과 그 위의 빛이 화면 가장자리에서 어긋나기 때문이다 */ return new Vector3(640 + dx * s + OffX, CY - (dz * ST + y * CT) * s + OffY, s); }
 
         /// <summary>그림을 촘촘한 격자로 나누고 점마다 fn으로 옮겨 그린다.</summary>
         public void Sprite(string name, Func<Vector2, Vector2> fn, Material mat, int pass)

@@ -27,4 +27,15 @@ SubShader { Cull Off ZWrite Off ZTest Always
   sampler2D _MainTex; float4 _Tint, _Ds;
   float4 frag(V2 i):SV_Target { float e, k = burn(_Ds, i.v, e); float a = tex2D(_MainTex, i.v).a * k; return float4(_Tint.rgb * a * (1. + e * 3.2), a * _Tint.a); }
   ENDCG }
+  // 회피 잔상: 몸이 진행 방향으로 빗긴 빛줄기가 되어 풀린다. _Ds = 진행도, 씨앗, 화면 방향
+ Pass { Name "Light" Blend One One, Zero One
+  CGPROGRAM
+  #pragma target 3.5
+  #pragma vertex vert
+  #pragma fragment frag
+  #include "Pact.cginc"
+  sampler2D _MainTex; float4 _Tint, _Ds;
+  float4 frag(V2 i):SV_Target { float2 d = _Ds.zw, q = float2(dot(i.px, d), dot(i.px, float2(-d.y, d.x))); float s = n(float2(q.x * .010 + _Ds.y, q.y * .34)) * .6 + n(float2(q.x * .022 - _Ds.y, q.y * .9)) * .4;
+   float k = smoothstep(_Ds.x * .75, _Ds.x * .75 + .3, s + .12), a = tex2D(_MainTex, i.v).a * k * (.35 + 1.5 * s * s); return float4(_Tint.rgb * a + _Tint.a * a * a, 0.); }
+  ENDCG }
 } }

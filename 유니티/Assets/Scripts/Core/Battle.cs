@@ -40,7 +40,7 @@ namespace Pact
     // 어둠에서 나온 악마. 한 마리가 Keys를 따라 자세를 이어 가며 움직인다. Time이 0 이상이면 그 시각에 맞춘다(전투가 멈추면 같이 멈춘다)
     public sealed class FormEvent
     {
-        public List<ActKey> Keys; public double Y, Z, Scale, Life, In = 6, Out, Time = -1; public bool Rise;
+        public List<ActKey> Keys; public double Y, Z, Scale, Life, In = 6, Out, Time = -1; public bool Rise, Spirit;
         public void At(double t, out int pose, out int m, out double x, out double since, out bool fast, out double speed)
         {
             int i = 0; while (i < Keys.Count - 1 && t >= Keys[i + 1].T) i++; var a = Keys[i]; var b = i < Keys.Count - 1 ? Keys[i + 1] : a; double w = b.T - a.T, u = w > 0 ? M.Clamp((t - a.T) / w) : 1;
@@ -58,7 +58,9 @@ namespace Pact
         public readonly HeroBody P = new HeroBody(); public List<Foe> Foes = new List<Foe>(); public List<Mark> Marks = new List<Mark>(); public List<Shot> Shots = new List<Shot>();
         public readonly HeroStat Hero; public readonly DepthStat Depth; public readonly DemonKind Kind; public readonly int[] Ranks; public readonly int Branch, Region, PotionMax;
         public Room Room; public List<List<RoomNode>> Map; public int Layer, Lane; public double RunSeed; public RoomNode Node => Map[Layer][Lane]; public RunResult Result = new RunResult();
-        public double InputX, InputZ; public int Frame, Freeze; public double Slow, SlowTo = 1, TimeScale = 1; public double Open, Passing; public bool HubUsed; public readonly List<int> Trail = new List<int> { 0 }; // 지나온 길
+        public double InputX, InputZ; public int Frame, Freeze; public double Slow, SlowTo = 1, TimeScale = 1; public double Open, Passing; /// 지금 서 있거나 마지막으로 싸운 필드
+        public Field Spot; /// 길목이 막혀 있는 동안 참이다
+        public bool Locked; int left; double calm; public readonly List<int> Trail = new List<int> { 0 }; // 지나온 길
 
         // 화면에 알리는 이벤트
         public event Action<FxEvent> OnFx; public event Action<FormEvent> OnForm; public event Action<string, double> OnSound; public event Action<double, double, double> OnShake; public event Action<double, double, double> OnZoom;
@@ -76,7 +78,7 @@ namespace Pact
             new EnemyDef { Scale = .21, Hp = 7, Wind = 28, Recover = 50, Far = 230, Speed = 3, Shadow = 58, Duration = 40, LockAt = 8 },
         };
 
-        readonly Rng rnd; double token = 60, spawnT, pairT; int need = 1000000, born, max = 3, spawned, elites, nextId, roomHits, nextLane; bool over;
+        readonly Rng rnd; double token = 60, spawnT, pairT; int spawned, elites, nextId, roomHits, nextLane; bool over;
         sealed class Pending { public Foe F; public double X, Z, T, Px, Pz; public bool HasP, Shot; } Pending pend;
 
         public Battle(DemonKind kind, int[] ranks, int branch, HeroGrowth hero, int region, int stage, double seed, int potions = 0)
@@ -89,31 +91,53 @@ namespace Pact
         // ---------- 방의 진행 ----------
         void Enter()
         {
-            var n = Node; Foes.Clear(); Marks.Clear(); Shots.Clear(); pend = null; ResetDemon(); token = 70; born = spawned = 0; Open = 0; HubUsed = false; roomHits = 0; spawnT = 50; pairT = 0;
-            Room = new Room(RunSeed + Layer * .913 + Lane * .371, Math.Max(1, n.To.Count), n.Kind);
-            need = n.Kind == RoomKind.Fight ? 3 + Layer / 3 + (n.Hard ? 2 : 0) + Depth.More : n.Kind == RoomKind.Boss ? 9 + Depth.More : 0;
-            max = (n.Kind == RoomKind.Boss ? 4 : n.Hard ? 3 : Layer < 4 ? 2 : 3) + (Depth.D > 5 ? 1 : 0); elites = n.Kind == RoomKind.Fight || n.Kind == RoomKind.Boss ? Depth.Elite + (n.Kind == RoomKind.Boss ? 1 : 0) : 0;
-            P.X = Room.Entry[0]; P.Z = Room.Entry[1] + 70; P.Mx = P.Mz = P.Vx = P.Vz = 0; Set(HeroState.Idle); OnRoom?.Invoke();
+            var n = Node; Foes.Clear(); Marks.Clear(); Shots.Clear(); pend = null; ResetDemon(); token = 70; spawned = left = 0; Open = 0; Locked = false; roomHits = 0; spawnT = 50; pairT = 0;
+            Room = new Room(RunSeed + Layer * .913 + Lane * .371, Math.Max(1, n.To.Count), n.Kind, Layer, n.Hard, Depth.More); Spot = Room.Fields[0];
+            P.X = Room.Entry[0]; P.Z = Room.Entry[1] + 50; P.Mx = P.Mz = P.Vx = P.Vz = 0; Set(HeroState.Idle); OnRoom?.Invoke();
         }
-        public bool Cleared => born >= need && Foes.Count == 0;
-        public const double HubX = 0, HubZ = 40, HubR = 105;
+        /// <summary>싸워야 할 필드를 모두 끝냈는지.</summary>
+        public bool Cleared => Room.Fields.All(f => !f.Fight || f.Done);
+        public const double HubR = 105;
+        // 필드에 들어서면 길목이 막히고 웨이브가 차례로 온다. 마지막 웨이브를 끝내면 길이 다시 열린다
+        void Fields(double dt)
+        {
+            if (!Locked)
+            {
+                var f = Room.Fields.OrderBy(q => q.Far(P.X, P.Z)).First(); if (f.Far(P.X, P.Z) < 1.1) { Spot = f; f.Seen = true; }
+                if (f.Fight && !f.Done && f.Far(P.X, P.Z) < .74)
+                {
+                    Locked = true; f.Wave = 0; left = f.Waves[0]; spawnT = 34; calm = 0; token = 70; roomHits = 0; NewField(); elites = Depth.Elite + (f.Kind == RoomKind.Boss ? 1 : 0); OnSound?.Invoke("tell", 1); OnHero?.Invoke("lock");
+                }
+            }
+            else if (left > 0) { if ((spawnT -= dt) <= 0) { Spawn(); left--; spawnT = 26; } }
+            else if (Foes.Count == 0)
+            {
+                if (Spot.Wave + 1 < Spot.Waves.Length) { if ((calm += dt) > 46) { calm = 0; Spot.Wave++; left = Spot.Waves[Spot.Wave]; spawnT = 0; OnSound?.Invoke("tell", 1); OnHero?.Invoke("wave"); } }
+                else { Locked = false; Spot.Done = true; Result.Soul += (int)Math.Floor(Depth.Soul * (Spot.Kind == RoomKind.Boss ? .45 : Node.Hard ? .07 : .045) + .5); if (Hero.Breath && roomHits == 0) Heal(1); OnSound?.Invoke("open", 1); OnHero?.Invoke("free"); }
+            }
+            if (Locked) { double k = Spot.Far(P.X, P.Z); if (k > .97) { P.X = Spot.X + (P.X - Spot.X) / k * .97; P.Z = Spot.Z + (P.Z - Spot.Z) / k * .97; } }
+        }
+        /// <summary>다음에 가야 할 곳. 끝내지 않은 필드로 이어진 길을 따라간다. 모두 끝났으면 문을 가리킨다.</summary>
+        public double[] Guide(int exit = 0)
+        {
+            int at = Room.Fields.IndexOf(Spot), n = Room.Fields.Count; var prev = Enumerable.Repeat(-2, n).ToArray(); var q = new Queue<int>(); q.Enqueue(at); prev[at] = -1; int goal = -1; int last = Room.Fields.FindLastIndex(f => f.Fight); var order = new List<int>();
+            while (q.Count > 0) { int c = q.Dequeue(); order.Add(c); for (int i = 0; i < n; i++) if (prev[i] == -2 && (Room.Fields[i].From == c || Room.Fields[c].From == i)) { prev[i] = c; q.Enqueue(i); } }
+            goal = order.FindIndex(i => !Room.Fields[i].Done); goal = goal >= 0 ? order[goal] : last; if (goal == at) { if (!Spot.Done) return new[] { Spot.X, Spot.Z }; return Room.Exits[exit % Room.Exits.Count]; }
+            while (prev[goal] != at) goal = prev[goal]; var t = Room.Fields[goal]; var m = (Room.Fields[at].From == goal ? Spot : t).Bend; double d = M.Hypot(P.X - m[0], P.Z - m[1]);
+            if (Spot.Far(P.X, P.Z) < 1 && d > 130 || d > 130 && M.Hypot(P.X - Spot.X, P.Z - Spot.Z) < M.Hypot(m[0] - Spot.X, m[1] - Spot.Z)) return m; return new[] { t.X, t.Z };
+        }
         void Flow()
         {
-            if (Node.Kind == RoomKind.Rest || Node.Kind == RoomKind.Memory || Node.Kind == RoomKind.Altar)
+            if (!Spot.Fight)
             {
-                double a = P.X - HubX, b = (P.Z - HubZ) * 1.5, m = M.Hypot(a, b); if (m == 0) m = 1;
-                if (!HubUsed && m < HubR + 45)
+                double a = P.X - Spot.X, b = (P.Z - Spot.Z) * 1.5, m = M.Hypot(a, b); if (m == 0) m = 1;
+                if (!Spot.Done && m < HubR + 45)
                 {
-                    HubUsed = true; if (Node.Kind == RoomKind.Rest) Heal(2); else { if (Node.Kind == RoomKind.Memory) Result.Memory = 1; else Result.Altar = 1; OnLight?.Invoke(Tone.Demon, .9); OnSound?.Invoke("tell", 1); }
+                    Spot.Done = true; if (Spot.Kind == RoomKind.Rest) Heal(2); else { if (Spot.Kind == RoomKind.Memory) Result.Memory = 1; else Result.Altar = 1; OnLight?.Invoke(Tone.Demon, .9); OnSound?.Invoke("tell", 1); }
                 }
-                if (m < HubR) { P.X = HubX + a / m * HubR; P.Z = HubZ + b / m * HubR / 1.5; }
+                if (m < HubR) { P.X = Spot.X + a / m * HubR; P.Z = Spot.Z + b / m * HubR / 1.5; }
             }
-            if (Cleared) Open++;
-            if (Open == 1)
-            {
-                if (need > 0) { Result.Soul += (int)Math.Floor(Depth.Soul * (Node.Kind == RoomKind.Boss ? .45 : Node.Hard ? .08 : .05) + .5); if (Hero.Breath && roomHits == 0) Heal(1); }
-                if (Layer > 0) OnSound?.Invoke("open", 1);
-            }
+            if (Cleared && !Locked) Open++;
             if (Open > 20 && giant == null) for (int i = 0; i < Room.Exits.Count; i++) if (M.Hypot(P.X - Room.Exits[i][0], (P.Z - Room.Exits[i][1]) * 1.1) < 92) { nextLane = i; Passing = 1; return; }
         }
         void Pass()
@@ -159,7 +183,7 @@ namespace Pact
             }
             else
             {
-                P.State = HeroState.Dodge; P.Used++; if (P.Cooldown <= 0) P.Cooldown = Hero.Cd;
+                P.State = HeroState.Dodge; dodged = true; P.Used++; if (P.Cooldown <= 0) P.Cooldown = Hero.Cd;
                 if (Hero.Shade) { Fx("ring", P.X, 1, P.Z, 40, life: 30, ground: true, tone: Tone.Dodge); foreach (var f in InRange(P.X, P.Z, 150)) { f.Slow = Math.Max(f.Slow, 90); Hurt(f, .5 * Stat().Dmg, "proc"); } }
                 double x = InputX, z = InputZ, n = M.Hypot(x, z); if (n < .2) { x = -P.Fx; z = -P.Fz; n = 1; } else Face(x, z);
                 P.Dx = x / n; P.Dz = z / n; P.X0 = P.X; P.Z0 = P.Z; Fx("dash", P.X + P.Dx * 90, 56, P.Z + P.Dz * 76, 34, life: 26, tone: Tone.Dodge, dx: P.Dx, dz: P.Dz); OnSound?.Invoke("dodge", 1); OnHero?.Invoke("dodge");
@@ -175,7 +199,7 @@ namespace Pact
             if (P.State == HeroState.Dodge && P.T <= Hero.Safe) { if (P.T <= 9 && P.Result != 3) Just(f); return 1; }
             return 0;
         }
-        public int Perfects, Goods, Justs;
+        public int Perfects, Goods, Justs; bool dodged;
         void Contact(Foe f, double x0, double z0, bool perfect, bool shot)
         {
             if (perfect) Perfects++; else Goods++;
@@ -213,10 +237,10 @@ namespace Pact
             if (P.Cooldown > 0 && (P.Cooldown -= dt) <= 0) { P.Used = Math.Max(0, P.Used - 1); if (P.Used > 0) P.Cooldown += Hero.Cd; }
             if (P.Buffer > 0 && --P.Buffer == 0) P.Queued = '\0'; if (P.Queued != '\0') Act(P.Queued);
             double iN = M.Hypot(InputX, InputZ); if (iN > 1) { InputX /= iN; InputZ /= iN; iN = 1; }
-            if (born < need && Foes.Count < max && (spawnT -= dt) <= 0) { Spawn(); born++; spawnT = 46; }
+            Fields(dt);
             TickFoes(dt); TickMarks(dt); TickShots(dt);
             if (pend != null && (pend.T -= 1) <= 0) { var p = pend; pend = null; HurtHero(p.F, p.X, p.Z); if (over) return; }
-            TickDemon(dt); if (giant != null) TickGiant(Math.Max(dt, .55)); TickHero(dt, iN);
+            if (dodged) { dodged = false; DodgeTrigger(); } TickDemon(dt); if (giant != null) TickGiant(Math.Max(dt, .55)); TickHero(dt, iN);
             foreach (var f in Foes) if (f.State != FoeState.Grab) Room.Keep(ref f.X, ref f.Z, 30);
         }
         void TickHero(double dt, double iN)
@@ -225,7 +249,7 @@ namespace Pact
             switch (P.State)
             {
                 case HeroState.Idle:
-                    double sp = 5 * Hero.Speed, ak = (iN > .2 ? .17 : .13) * dt, ox = P.Mx; P.Mx = M.Mix(ox, InputX * sp, ak); P.Mz = M.Mix(P.Mz, InputZ * sp * .86, ak); P.Lean = M.Mix(P.Lean, (P.Mx - ox) * .22 * (P.Mirror ? -1 : 1), .2); P.X += P.Mx * dt; P.Z += P.Mz * dt;
+                    double sp = 5 * Hero.Speed * (Locked ? 1 : 1.35), ak = (iN > .2 ? .17 : .13) * dt, ox = P.Mx; P.Mx = M.Mix(ox, InputX * sp, ak); P.Mz = M.Mix(P.Mz, InputZ * sp * .86, ak); P.Lean = M.Mix(P.Lean, (P.Mx - ox) * .22 * (P.Mirror ? -1 : 1), .2); P.X += P.Mx * dt; P.Z += P.Mz * dt;
                     double v = M.Hypot(P.Mx, P.Mz) / sp; var th = Near(true); if (iN > .2) Face(InputX, InputZ); else if (th != null && v < .2) Face(th.X - P.X, th.Z - P.Z); if (v > .1) P.Walk += .046 * M.Hypot(P.Mx, P.Mz) * dt; break;
                 case HeroState.Parry: P.Mx = P.Mz = 0; if (P.T >= Hero.Guard + (Hero.Gap - 12)) Set(HeroState.Idle); break;
                 case HeroState.Command: P.Mx = P.Mz = 0; if (P.T >= 50) Set(HeroState.Idle); break;

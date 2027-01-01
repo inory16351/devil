@@ -5,8 +5,8 @@ SubShader { Cull Off ZWrite Off ZTest Always Pass {
   #pragma vertex vert
   #pragma fragment frag
   #include "Pact.cginc"
-  sampler2D _TC, _TD, _TS, _L0, _L1, _L2, _RM; float4 _Cam, _Off, _L[8], _LC[8], _GA, _GB, _SkA, _SkB, _LP[3]; int _NL, _Rg; float _Des, _Snow, _Sd, _T, _Dim;
-  float RF(float2 w) { float2 u = (w + float2(1440., 760.)) / float2(2880., 1520.); return max(abs(u.x - .5), abs(u.y - .5)) > .499 ? -200. : (RTX(_RM, u).r - .5) * 400.; }
+  sampler2D _TC, _TD, _TS, _L0, _L1, _L2, _RM; float4 _Cam, _Off, _RS, _L[8], _LC[8], _GA, _GB, _SkA, _SkB, _LP[3]; int _NL, _Rg; float _Des, _Snow, _Sd, _T, _Dim;
+  float RF(float2 w) { float2 u = (w + _RS.xy) / (2. * _RS.xy); return max(abs(u.x - .5), abs(u.y - .5)) > .499 ? -200. : (RTX(_RM, u).r - .5) * 400.; }
   float4 LY(sampler2D t, float2 px, float3 p, float2 s) { float2 u = float2((px.x - 640.) / p.z + p.x, (px.y - p.y) / p.z + s.y) / s; float4 c = RTX(t, float2(u.x, 1. - u.y)); c.rgb *= c.a; return c * step(0., u.y) * step(u.y, 1.); }
   float4 C(float2 u) { float4 c = RTX(_TC, u); return float4(c.rgb / max(c.a, .001), c.a); }
   float4 frag(V2 i):SV_Target { float2 r = float2(1280., 720.), px = i.px, v = suv(px);
@@ -21,10 +21,10 @@ SubShader { Cull Off ZWrite Off ZTest Always Pass {
    float3 soil = lerp(float3(.205, .163, .137), float3(.235, .185, .15), smoothstep(.36, .54, fbm(s0 * .006))); stone *= _GA.rgb; soil *= _GB.rgb; float3 gr = lerp(stone, soil, dirt);
    if (_Snow > 0.) { float sn = smoothstep(.16, .34, fbm(s0 * .007 + 11.)), rd = fbm(wr * float2(.0022, .0062)); gr = lerp(gr, float3(.29, .335, .42) * (.93 + .05 * smoothstep(.40, .46, rd) + .06 * smoothstep(.54, .58, rd)), sn * _Snow); }
    float jag = 34. * (n(w * .017 + _Sd) - .5) + 12. * (n(w * .06 + _Sd) - .5), RL = rf + jag; float land = b >= .70 ? 0. : smoothstep(-2., 2., RL);
-   gr *= 1. - .42 * smoothstep(15., 12., RL); gr = lerp(gr, float3(.10, .09, .11), smoothstep(900., 1500., length(w * float2(1., 1.5))) * .6);
+   gr *= 1. - .42 * smoothstep(15., 12., RL); gr = lerp(gr, float3(.10, .09, .11), smoothstep(1300., 2300., length((w - _Cam.xy) * float2(1., 1.5))) * .6);
    float3 li = float3(.70, .72, .92); for (int j = 0; j < _NL; j++) { float d = distance(w, _L[j].xy); li += _LC[j].rgb * _L[j].w * pow(max(0., 1. - d / _L[j].z), 1.7); }
    { float m0 = max(li.r, max(li.g, li.b)), st = (m0 - .92) * 1.9, fl = floor(st), qq = (fl + smoothstep(.46, .54, st - fl)) / 1.9 + .92; li *= clamp(qq / m0, .6, 1.5); } float2 sh = RTX(_TS, v).rg; li *= 1. - .40 * smoothstep(.34, .42, sh.r); gr = lerp(dot(gr, float3(.3, .59, .11)).xxx, gr, .86);
-   float3 bg = gr * li; bg = lerp(bg, float3(.018, .010, .022), .92 * smoothstep(.42, .58, sh.g)); bg = lerp(bg, _SkB.rgb * .42, .55 * smoothstep(120., 1050., dz));
+   float3 bg = gr * li; bg = lerp(bg, float3(.018, .010, .022), .92 * smoothstep(.42, .58, sh.g)); bg = lerp(bg, _SkB.rgb * .42, .55 * smoothstep(200., 1700., dz));
    if (land < 1.) { float hy = _LP[2].y; float3 sk = lerp(_SkB.rgb, _SkA.rgb, smoothstep(hy, hy - 330., px.y)); sk += _SkB.rgb * .35 * fbm(float2(px.x * .004 + _Cam.x * .0002 + _T * .0004, px.y * .012)) * smoothstep(hy - 260., hy, px.y);
     float4 q0 = LY(_L0, px, _LP[0].xyz, float2(2048., 430.)); sk = sk * (1. - q0.a) + q0.rgb; sk += _SkB.rgb * .10 * smoothstep(150., 0., abs(px.y - _LP[0].y + 20.)) * n(float2(px.x * .006 - _T * .002, 2.));
     float4 q1 = LY(_L1, px, _LP[1].xyz, float2(2048., 400.)); sk = sk * (1. - q1.a) + q1.rgb; sk += _SkB.rgb * .12 * smoothstep(110., 0., abs(px.y - _LP[1].y + 14.)) * n(float2(px.x * .008 + _T * .003, 5.));
@@ -35,5 +35,7 @@ SubShader { Cull Off ZWrite Off ZTest Always Pass {
     bg = lerp(sk, bg, land); }
    float4 c = C(v), dt = RTX(_TD, v); dt.rgb /= max(dt.a, .001); float Lm = dt.r * 2., key = step(.5, dt.b), e = 0.; for (int m = 0; m < 8; m++) { float a = m * .7854; e += 1. - C(v + float2(cos(a), sin(a)) * 1.1 / r).a; }
    float3 col = c.rgb * lerp(float3(.66, .67, .80), float3(1.12, 1.02, .88), clamp(Lm * .8, 0., 1.05)) * lerp(.86, 1.06, key); col = lerp(col, float3(.05, .04, .05), smoothstep(.2, .7, e / 8.) * lerp(.30, .55, key)); if (distance(c.rgb, float3(1., .894, .549)) < .09) col = float3(1.7, 1.2, .55);
-   float3 f3 = lerp(bg, col, c.a); float g1 = dot(f3, float3(.3, .55, .15)); f3 = lerp(f3, g1 * float3(.55, .80, 1.25), _Des * (1. - .55 * c.a)); return float4(f3, c.a * lerp(.35, 1., key)); }
+   // 적의 구분선: 표시가 있는 몸 바깥으로 3픽셀. 공격을 준비하면 밝게 달아오른다
+   float en = 0.; for (int k9 = 0; k9 < 12; k9++) { float a9 = k9 * .5236; float2 o9 = float2(cos(a9), sin(a9)) / r; en = max(en, max(RTX(_TD, v + o9 * 2.9).g, RTX(_TD, v + o9 * 1.5).g)); } float own = RTX(_TD, v).g, ln9 = smoothstep(.22, .46, en) * (1. - smoothstep(.12, .34, own)) * (1. - key * c.a * step(own, .05)); float3 lc9 = lerp(float3(.86, .20, .15), float3(1.9, .62, .30), smoothstep(.6, .95, en));
+   float3 f3 = lerp(bg, col, c.a); f3 = lerp(f3, lc9, ln9 * .92); float g1 = dot(f3, float3(.3, .55, .15)); f3 = lerp(f3, g1 * float3(.55, .80, 1.25), _Des * (1. - .55 * c.a)); return float4(f3, c.a * lerp(.35, 1., key)); }
   ENDCG } } }
