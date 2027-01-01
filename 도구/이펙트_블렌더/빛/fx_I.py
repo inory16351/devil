@@ -77,4 +77,75 @@ def esand(b, f):
                 grain(x, y, r*(1+split*(.49-.83*t))*sqrt(life), p*life*(1-split*t**1.05))
 
 
-lk.run(dict(ewave=ewave, esand=esand))
+def eblink(b, f):
+    age = max(0, f-3)
+    opening = [0, .36, .94][f] if f<3 else exp(-.047*age-.0058*age**2)
+    life = sat((34-f)/16)
+    height = (2.72+opening*.68-.029*age)*sqrt(life)
+    for side in (-1,1):
+        # Opposing highlights wind from the outside lip to the inside.
+        for j,(offset,width,power) in enumerate([
+                (0, .96, 2.5), (-.26, .75, 1), (.09,.39,1.6),
+                (-.54,.41,.87), (.16,.18,.93)]):
+            strength = life if not j else sat((16+j-age)/12)
+            def path(t):
+                twist = side*(2*t-1)
+                r = 1.94 + offset + (.36 if j==0 else -.18)*twist
+                return side*opening*r*bell(t)**1.53, height*(2*t-1)
+            b.ribbon(path, lambda t: (width*opening+.105*life*(1-.42*sat(age/17)))*bell(t)**1.3,
+                     lambda t: power*strength*bell(t)**.48*(.46+.54*opening),
+                     skew=.21 if side>0 else .79, phase=4*j+side*f*.09)
+    for side in (-1,1):
+        b.shard(0,side*(height-.45),0,side*.75,.062,2*opening,0)
+
+
+def eshot(b, f):
+    angle = 2*pi*f/36
+    # Fixed wedge with swept-back corners and a narrow central spine.
+    for j in range(-6,7):
+        q = j/6
+        length = 1.94+.35*abs(q)**2
+        b.ribbon(lambda t: (1.5-length*t, .305*q*length*t),
+                 lambda t: .48*t**.83, lambda t: 1.56*(1-.64*t**10),
+                 phase=j*3.72)
+    for j in range(-7,8):
+        q = j/7
+        wave = angle*(3+abs(j)%3)+j*2.47
+        length = (1.66+.53*sin(wave))*(1-.41*abs(q))
+        b.ribbon(lambda t: (-.31-.39*q*q-length*t, q*(.53+.19*t+.08*sin(wave)*t)),
+                 lambda t: .38*(1-t)**.74, lambda t: 1.18*(1-t)**1.45,
+                 phase=j*5+.28*cos(wave))
+    for j in range(2):
+        b.ribbon(lambda t: (.6-3.95*t, 0),
+                 lambda t: (.32+.42*j)*(1-t)**.88,
+                 lambda t: (4-3*j)*(1-t)**1.24,
+                 phase=5*j+.23*sin(4*angle))
+
+
+def ehurt(b, f):
+    age = max(0,f-3)
+    size = [.32,.73,.98][f] if f<3 else 1
+    fade = exp(-.025*age-.0034*age**2)
+    drift = 1-exp(-age/8)
+    for i,(angle,radius,width) in enumerate([
+            (.15,3.55,.49), (1,3.63,.65), (2.46,3.29,.44),
+            (3.26,3.62,.43), (4.01,3.68,.68), (5.56,3.38,.4)]):
+        c,s = cos(angle),sin(angle)
+        root = size*(1.1+.39*drift)
+        life = sat((34-f-i*.6)/16)
+        length = (radius-1.1)*size*(.27*life+.73*fade)
+        spread = size*width*(.105*life+.895*fade)
+        # Two swept barbs merge at a kink before the long radial point.
+        for j in (-2,-1,0,1,2):
+            def path(t):
+                x = root+length*(t+.29*(1-abs(j)/2)*(1-t)**3)
+                y = spread*(j*.56*(1-t)**2.3+.25*bell(t)*(1-2*t)-.16*bell(t)**2)
+                return c*x-s*y, s*x+c*y
+            b.ribbon(path, lambda t: spread*(1.64 if not j else 1.14)*bell(t**.55)**1.18,
+                     lambda t: (2.7 if not j else 1.55)*bell(t)**.33*
+                     (life if not j else sat((20-age-abs(j))/12)),
+                     phase=i*4+j*.73-f*.09)
+
+
+lk.run(dict(ewave=ewave, esand=esand, eblink=eblink, eshot=eshot, ehurt=ehurt),
+       loops={'eshot'})

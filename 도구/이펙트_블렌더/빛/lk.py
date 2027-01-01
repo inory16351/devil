@@ -178,7 +178,7 @@ def encode(path, data):
         )
 
 
-def run(effects):
+def run(effects, loops=()):
     name, parent, *args = sys.argv[sys.argv.index("--") + 1 :]
     draw = effects[name]
     size = int(args[0]) if args else 512
@@ -190,7 +190,7 @@ def run(effects):
         s.render.filepath = os.path.join(tmp, "frame.exr")
         for f in map(int, args[1:] or range(36)):
             b = Batch(f)
-            if f < 34:
+            if f < 34 or name in loops:
                 draw(b, f)
             data = np.zeros((size, size, 3))
             if b.faces:

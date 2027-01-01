@@ -8,14 +8,14 @@ H=os.path.dirname(os.path.abspath(__file__)); I=H+'/../이미지/적/'; U=H+'/..
 q=importlib.util.spec_from_file_location('fe',H+'/전투_시험/fit_enemy.py'); fe=importlib.util.module_from_spec(q); q.loader.exec_module(fe); nd=fe.nd
 A4='body head armA armB'; L6=A4+' leg1 leg2'
 # 이름: (한글 이름, 시트에서 왼쪽부터 나오는 부위, 그리는 순서)
-E=dict(cradle=('흔들 요람',A4,'armB body armA head'),quilt=('이불 유령',A4,'armB armA body head'),pillow=('베개 아이',L6,'leg2 leg1 armB body head armA'),
+E=dict(cradle=('흔들 요람',A4,'body armB armA head'),quilt=('이불 유령',A4,'armB armA body head'),pillow=('베개 아이',L6,'leg2 leg1 armB body head armA'),
   guillo=('걷는 단두대','body head armA leg1 leg2','leg2 leg1 head body armA'),jury=('배심원 토템','body head1 head2 head3','body head1 head2 head3'),hound=('족쇄 사냥개','body head leg1 leg2 leg3 leg4','leg3 leg4 leg1 leg2 body head'),
   dancer=('실패 무희',A4,'armB body armA head'),thimble=('골무 기사',L6,'leg2 leg1 armB body head armA'),hour=('모래시계 노파',L6,'leg2 leg1 armB body head armA'),
   eraser=('지우개 골렘',L6,'leg2 leg1 armB body head armA'),type=('활자 병정',L6,'leg2 leg1 armB body head armA'),stamp=('도장 집사',A4,'armB body head armA'))
 SEQ={}   # 시트의 순서가 다를 때: (이름, 앞뒤): '왼쪽부터 나오는 부위'
 ORDER={} # 앞뒤에 따라 그리는 순서가 다를 때
-FIX={}   # 통그림과 비율이 달라 직접 정한 자리: (이름, 앞뒤, 부위): (가운데 x, y, 너비, 높이)
-JOINT={} # 직접 정한 관절: (이름, 앞뒤, 부위): (x, y)
+FIX={('cradle','F','armB'):(657,490,215,227),('cradle','B','armB'):(365,487,240,225)}   # 통그림과 비율이 달라 직접 정한 자리: (이름, 앞뒤, 부위): (가운데 x, y, 너비, 높이)
+JOINT={('pillow','F','root'):(320,930),('pillow','B','root'):(565,925),('cradle','F','armB'):(595,423),('cradle','B','armB'):(436,423)} # 직접 정한 관절: (이름, 앞뒤, 부위): (x, y)
 KO=dict(F='앞',B='뒤'); T=os.environ.get('TMP','/tmp')+'/적맞춤/'; fe.D=T; os.makedirs(T+'E',exist_ok=True); W={}
 def whole(k):
     if k not in W: a,_=fe.key(f'{I}{E[k[0]][0]}/{KO[k[1]]}/통그림.png'); a=np.asarray(Image.fromarray(a.astype('uint8')).resize((1000,1000),Image.LANCZOS)).astype(float); W[k]=a,(a[...,1]>a[...,0]*1.25+20)&(a[...,1]>a[...,2]*1.25+20)
@@ -25,7 +25,17 @@ def parts(n,v,c):
     a,b=fe.key(f'{I}{E[n][0]}/{KO[v]}/부위_원본.png'); lab,_=nd.label(nd.binary_dilation(~b,iterations=3)); sz=np.bincount(lab.ravel(),weights=(~b).ravel()); sz[0]=0; o=[]
     for k in sz.argsort()[::-1][:c]: m=(lab==k)&~b; s=nd.find_objects(m.astype(int))[0]; o.append(((s[1].start+s[1].stop)/2,a[s],m[s]))
     return sorted(o,key=lambda x:x[0])
-def run(z): return fe.fit(z)
+def run(G):   # 한 몸을 몸통, 머리, 팔다리 차례로 맞춘다. 팔다리를 찾을 때는 이미 맞춘 부위가 덮은 자리를 지워 두어 같은 색의 엉뚱한 곳에 붙지 않게 한다
+    G=sorted(G,key=lambda j:(j[2]!='body',not j[2].startswith('head'),j[2].startswith('leg'),-j[4].sum())); R=[]; b0=None
+    for j in G:
+        k=j[:2]
+        if j[:3] not in FIX:
+            if j[2]!='body' and not j[2].startswith('head'):
+                a,b=whole(k); O=W.setdefault(k+('원래',),a.copy()); a=O.copy()
+                for p in [x[2] for x in G[:G.index(j)]]: c=np.asarray(Image.open(f'{T}E/{k[0]}_{k[1]}_{p}.png')).astype(float); a[nd.binary_erosion((c[...,3]>200)&(np.abs(c[...,:3]-O[...,:3]).max(2)<48),iterations=3)]=(255,0,255)
+                W[k]=a,b
+            r=fe.fit((*j[:5],b0)); R.append(r); b0=r[4][0] if j[2]=='body' else b0
+    return R
 def joint(n,v,p,al):
     if (n,v,p) in JOINT: return JOINT[n,v,p]
     a=al[p]>120; b=al['body']>120; y,x=np.nonzero(a); by,bx=np.nonzero(b); top,bot=by.min(),by.max(); cx=bx.mean()
@@ -39,11 +49,9 @@ if __name__=='__main__':
             s=SEQ.get((n,v),E[n][1]).split(); o=parts(n,v,len(s)); assert len(o)==len(s),(n,v,len(o)); J+=[(n,v,p,x[1],x[2],None) for p,x in zip(s,o)]
     for n,v,p,c,m,_ in J:
         if (n,v,p) in FIX: x,y,w,h=FIX[n,v,p]; ix=nd.distance_transform_edt(~nd.binary_erosion(m,iterations=2),return_distances=False,return_indices=True); i=Image.new('RGBA',(1000,1000)); i.paste(Image.fromarray(np.dstack([c[tuple(ix)],m*255.]).astype('uint8'),'RGBA').resize((w,h),Image.LANCZOS),(x-w//2,y-h//2)); i.save(f'{T}E/{n}_{v}_{p}.png')
-    J=[j for j in J if j[:3] not in FIX]
     with ProcessPoolExecutor(int(os.environ.get('JOBS',4))) as x:
-        S={}
-        for r in x.map(run,[j for j in J if j[2]=='body']): print(*r,flush=True); S[r[:2]]=r[4][0]
-        for r in x.map(run,[(*j[:5],S.get(j[:2])) for j in J if j[2]!='body']): print(*r,flush=True)
+        for R in x.map(run,[[j for j in J if j[:2]==k] for k in dict.fromkeys(j[:2] for j in J)]):
+            for r in R: print(*r,flush=True)
     old={f['d']:f for f in json.load(open(U+'meta.json'))['foe']} if os.path.exists(U+'meta.json') else {}
     for n in N:
         for v in 'FB':
