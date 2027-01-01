@@ -13,9 +13,21 @@ E=dict(cradle=('흔들 요람',A4,'body armB armA head'),quilt=('이불 유령',
   dancer=('실패 무희',A4,'armB body armA head'),thimble=('골무 기사',L6,'leg2 leg1 armB body head armA'),hour=('모래시계 노파',L6,'leg2 leg1 armB body head armA'),
   eraser=('지우개 골렘',L6,'leg2 leg1 armB body head armA'),type=('활자 병정',L6,'leg2 leg1 armB body head armA'),stamp=('도장 집사',A4,'armB body head armA'))
 SEQ={}   # 시트의 순서가 다를 때: (이름, 앞뒤): '왼쪽부터 나오는 부위'
-ORDER={} # 앞뒤에 따라 그리는 순서가 다를 때
-FIX={('cradle','F','armB'):(657,490,215,227),('cradle','B','armB'):(365,487,240,225)}   # 통그림과 비율이 달라 직접 정한 자리: (이름, 앞뒤, 부위): (가운데 x, y, 너비, 높이)
-JOINT={('pillow','F','root'):(320,930),('pillow','B','root'):(565,925),('cradle','F','armB'):(595,423),('cradle','B','armB'):(436,423)} # 직접 정한 관절: (이름, 앞뒤, 부위): (x, y)
+ORDER={('hound','F'):'leg1 leg3 body leg2 leg4 head',('hound','B'):'leg2 leg4 body leg1 leg3 head',('eraser','F'):'leg2 leg1 armA body head armB',('stamp','F'):'armB armA body head',('stamp','B'):'armB armA body head'} # 앞뒤에 따라 그리는 순서가 다를 때
+FIX={('cradle','F','armB'):(657,490,215,227),('cradle','B','armB'):(365,487,240,225),
+  ('hound','F','body'):(609,420,680,650),
+  ('hound','F','head'):(250,341,398,406),
+  ('hound','F','leg1'):(233,670,267,495),
+  ('hound','F','leg2'):(471,686,218,525),
+  ('hound','F','leg3'):(656,608,206,488),
+  ('hound','F','leg4'):(851,612,180,552),
+  ('hound','B','body'):(532,372,730,440),
+  ('hound','B','head'):(277,200,395,308),
+  ('hound','B','leg1'):(262,642,226,469),
+  ('hound','B','leg2'):(419,608,150,394),
+  ('hound','B','leg3'):(609,701,191,535),
+  ('hound','B','leg4'):(792,665,205,490)}   # 통그림과 비율이 달라 직접 정한 자리: (이름, 앞뒤, 부위): (가운데 x, y, 너비, 높이)
+JOINT={('hound','F','root'):(520,930),('hound','B','root'):(523,950),('eraser','F','root'):(430,915),('eraser','B','root'):(500,920),('thimble','F','root'):(500,975),('thimble','B','root'):(475,965),('hour','F','root'):(480,965),('hour','B','root'):(460,965),('pillow','F','root'):(320,930),('pillow','B','root'):(565,925),('cradle','F','armB'):(595,423),('cradle','B','armB'):(436,423)} # 직접 정한 관절: (이름, 앞뒤, 부위): (x, y)
 KO=dict(F='앞',B='뒤'); T=os.environ.get('TMP','/tmp')+'/적맞춤/'; fe.D=T; os.makedirs(T+'E',exist_ok=True); W={}
 def whole(k):
     if k not in W: a,_=fe.key(f'{I}{E[k[0]][0]}/{KO[k[1]]}/통그림.png'); a=np.asarray(Image.fromarray(a.astype('uint8')).resize((1000,1000),Image.LANCZOS)).astype(float); W[k]=a,(a[...,1]>a[...,0]*1.25+20)&(a[...,1]>a[...,2]*1.25+20)
