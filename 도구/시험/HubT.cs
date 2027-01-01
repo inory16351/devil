@@ -1,0 +1,13 @@
+using System; using System.IO; using System.Linq; using System.Text.Json; using System.Collections.Generic; using Pact;
+static class HubT {
+ static long q=1; static int I(int n){ q=q*16807%2147483647; return (int)(q%n); }
+ public static void Run(){ var W=JsonSerializer.Deserialize<Words>(File.ReadAllText(T.Root+"/유니티/Assets/Resources/Hub/text.json"),new JsonSerializerOptions{IncludeFields=true});
+  string[] pm={"","귀환","무사","사냥","조각","준비","대화"}; double rv=0; q=12345;
+  SaveData St(){ var g=new SaveData{Day=1+I(30),Soul=I(900),Er=I(100),Su=I(100),Demon=I(5),ContractDays=1+I(20),Tame=I(6)*2,Cut=I(12),Lie=I(6),Candles=I(4),Potion=1,Progress=I(100),Memory=1+I(12)}; g.SaidDay=g.Day-I(2); g.PromiseDue=g.Day+I(2); g.Captive=I(4)==0?(g.Demon+1)%5:-1;
+   for(int k=0;k<10;k++)g.Nodes[k]=Rules.Core[k]>0?I(2):I(4); g.Branch=I(2); var w=g.Hero; w.Will=I(7);w.Dodge=I(6);w.Parry=I(6);w.React=I(6);w.Dash=I(3);w.Evade=I(6);w.Life=I(6);w.Spirit=I(6);w.Charm=I(5);w.Insight=I(5);w.Nerve=I(5);w.Calm=I(5); g.Prep=I(2)==1; g.Promise=pm[I(7)]; g.Opened=new[]{1+I(5),I(6),I(6),I(6)}; g.Pick=g.Opened.Select(v=>Math.Max(1,v-I(2))).ToArray(); return g; }
+  for(int n=0;n<400;n++){ var g=St(); var h=new Hub(W,g,()=>rv); int r=I(4); while(g.Opened[r]==0)r=(r+1)%4; rv=I(100)/100.0; h.Dive(r); var d=new RunResult{Won=I(3)>0,Soul=I(200),Kills=I(60),Hits=I(12),Memory=I(2),Altar=0,Progress=I(40),Potions=I(2)}; if(!d.Won)d.Memory=0; var x=h.Return(d);
+   Console.WriteLine($"R{n} {g.Day} {g.Soul} {g.Er} {g.Su} {g.ContractDays} {g.Tame} {g.Cut} {g.Lie} {g.Potion} {g.Progress} {g.Memory} {string.Join("",g.Opened)} {string.Join("",g.Pick)} {(g.Call?1:0)} {(g.Kept?1:0)}{(g.Broke?1:0)} [{x.Message}] {string.Join("/",x.Rows.Select(a=>a[0]+a[1]))} {string.Join(",",h.Facts())} {Hub.Gap(g)} {Hub.Night(g)} {h.Level}"); }
+  // 대화: 무작위는 늘 0, 고를 말과 멈출 칸은 같은 수열
+  for(int n=0;n<500;n++){ var g=St(); if(I(4)==0)g.Er=100; g.Saved=I(3)==0; bool own=I(2)==1; g.HasRun=true; g.RunOk=I(2)==1; g.RunHits=I(9); g.Kept=I(3)==0; g.Broke=!g.Kept&&I(3)==0; g.NewMemory=I(3)==0; g.DemonGrew=I(3)==0; rv=0; var h=new Hub(W,g,()=>0); var t=h.Begin(own); var s="";
+   for(int i=0;i<12;i++){ s+=$"\n  {t.Say}|{t.Scene}|{t.WinCells}|{t.GrabCells}"; int c=I(t.Options.Count); s+="|"+t.Options[c].t; t.Pick(c); s+="|"+t.Log; int r=I(20); t.Land(r); t.Accept(); s+=$"|{r}|{t.Say}|{t.Log}|{t.Er}|{t.Su}|{t.Next}"; if(!t.Advance())break; }
+   var nx=h.Finish(t); Console.WriteLine($"T{n}{s}\n  => {nx} {g.Er} {g.Su} {g.Cut} {g.Lie} {g.Tame} {(g.Saved?1:0)} {(g.Up?1:0)} {g.Promise} {string.Join(",",g.Claims.OrderBy(v=>v,StringComparer.Ordinal))} {t.Lies.Count} {g.Asked.Count} [{g.Log}]"); } } }
