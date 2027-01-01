@@ -45,7 +45,7 @@ namespace Pact
                 case 0: One(L().OrderByDescending(f => f.Bleed > 0 ? 1 : 0).FirstOrDefault(), "bite", 56, 40 * a, 1.1 * w, f => { f.Bleed = 180; f.BleedDmg = .3 * S.Dmg; }); break;
                 case 1: { var f = L().LastOrDefault(); if (f == null) break; if (show) Shade(f, Side(f), .42); Lash("tongue", P.X, P.Z, f.X, f.Z, 50, 54, hit - 4); After(hit, () => { if (!Here(f)) return; Hold(f); f.Vx = (P.X - f.X) * .05; f.Vz = (P.Z - f.Z) * .05; Hurt(f, .9 * w, "proc"); OnSound?.Invoke("snap", 1); }); break; }
                 case 3: Spot("bite", 120 * a, w, 42 * a); break;
-                case 4: Spot("maw", 130 * a, .8 * w, 46 * a, 10); break;
+                case 4: Spot("maw", 130 * a, .8 * w, 40 * a, 10); break;
                 case 5: Spot("ribs", 190 * a, 1.2 * w, 50 * a, 40, 38); break;
                 // 탐욕
                 case 10: { int i = 0; var l = L(); for (; i < 2 * v && l.Count > 0; i++) { var t = l[i % l.Count]; double b = rnd.Range(-5, 5); After(i * 4, () => { if (Here(t)) Bullets.Add(new Bullet { X = P.X, Y = 70, Z = P.Z, F = t, D = .6 * S.Dmg, S = Plain(S), Vx = b, Vz = 3 }); }); } if (show && l.Count > 0) Shade(l[0], Side(l[0]), .40); OnSound?.Invoke("throw", 1); break; }

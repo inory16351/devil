@@ -63,7 +63,7 @@ namespace Pact
             switch (e.Tone) { case Tone.Parry: q.c = Blood; q.hot = HotC[K]; break; case Tone.Dodge: q.c = C(.2f, .52f, 1.9f); q.hot = C(.55f, 1, 2); break; case Tone.Danger: q.c = C(1.1f, .3f, .05f) * .85f; q.hot = C(1.6f, 1, .3f); break; case Tone.Elite: q.c = C(1.1f, .1f, .06f); q.hot = C(1.6f, .5f, .2f); break; default: q.c = DemonC[K] * .86f; q.hot = HotC[K]; break; }
             if (w.b == 0) // 시안에서 정한 세 가지 색. 흰 중심은 셰이더가 넣는다
             {
-                int i = e.Tone == Tone.Parry ? 5 : e.Tone == Tone.Dodge ? 6 : e.Tone == Tone.Danger || e.Tone == Tone.Elite ? 7 : K; if (e.Name == "burst") i = 8; if (e.Tone == Tone.Elite) i = 10; if (e.Name == "dust") i = 9; q.c = Body[i]; q.hot = Tint[i]; q.rim = Rim[i]; if (e.Pri == 1) { q.c *= .85f; q.hot *= .7f; q.rim *= .8f; q.c.a = q.hot.a = q.rim.a = 1; } if (e.Hold > 0 || e.Name == "dust") { q.hot = Color.Lerp(q.c, q.hot, e.Name == "nail" ? .8f : .4f); q.rim.a = 2; } if (e.Name == "pool") q.c.a = e.Hold > 0 ? .5f : .8f;
+                int i = e.Tone == Tone.Parry ? 5 : e.Tone == Tone.Dodge ? 6 : e.Tone == Tone.Danger || e.Tone == Tone.Elite ? 7 : K; if (e.Name == "burst") i = 8; if (e.Tone == Tone.Elite) i = 10; if (e.Name == "dust") i = 9; q.c = Body[i]; q.hot = Tint[i]; q.rim = Rim[i]; if (e.Pri == 1) { q.c *= .85f; q.hot *= .7f; q.rim *= .8f; q.c.a = q.hot.a = q.rim.a = 1; } if (e.Hold > 0 || e.Name == "dust") { q.hot = Color.Lerp(q.c, q.hot, e.Name == "nail" ? .8f : .4f); q.rim.a = 2; } if (e.Name == "maw") q.hot = Color.Lerp(q.c, q.hot, .35f); if (e.Name == "pool") q.c.a = e.Hold > 0 ? .5f : .8f;
             }
             else if (e.Pri == 1) { q.c *= .84f; q.hot *= .84f; } fx.Add(q); if (!e.Ground && e.Delay <= 0 && e.Name != "nail" && e.Name != "crown") glows.Add(new Glow { x = q.x, z = q.z, r = (float)e.Size * 6.5f, w = .5f, l = 18, c = ColorOf(e.Tone) });
         }
@@ -258,7 +258,7 @@ namespace Pact
             {
                 var im = Art.Images["fw_" + e.e.Name]; var q = D.Proj(e.x, e.y, e.z); float h = 4 * (float)e.e.Size * q.z * (e.e.Pri == 1 && !ground && IsNew(e) ? .82f : 1), a = e.e.Name == "nail" ? -.40f : Foot.Contains(e.e.Name) ? -.625f : 0, an = 0; int m = e.e.Flip; if (e.e.Aimed) { m = e.e.Dx < 0 ? -1 : 1; var b = D.Proj(e.x + (float)e.e.Dx * 120, e.y, e.z + (float)e.e.Dz * 120); an = Mathf.Atan2(q.y - b.y, Mathf.Abs(b.x - q.x) + .01f); }
                 float C0 = Mathf.Cos(an), s = Mathf.Sin(an); Vector2 V(float u, float v) { float x = u * h, y = (v - a) * h; return new Vector2(q.x + (x * C0 - y * s) * m, q.y - (x * s + y * C0)); }
-                D.Block.SetTexture("_MainTex", im.tex); D.Block.SetVector("_Hot", e.hot); D.Block.SetVector("_Rim", Art.Fx[e.e.Name].b == 0 ? (Vector4)e.rim : Vector4.zero); D.Block.SetFloat("_Rows", Mathf.Floor(im.h / (float)im.w * 6 + .5f)); D.Quad(V(-1, -1), V(1, -1), V(-1, 1), V(1, 1), e.c, e.e.Pri == 1 && B.giant != null && B.giant.T > 0 && !ground ? .45f : 1, FrameOf(e), ground ? 1 : 0); D.Flush(mStroke);
+                D.Block.SetTexture("_MainTex", im.tex); D.Block.SetVector("_Hot", e.hot); D.Block.SetVector("_Rim", Art.Fx[e.e.Name].b == 0 ? (Vector4)e.rim : Vector4.zero); D.Block.SetFloat("_Rows", Mathf.Floor(im.h / (float)im.w * 6 + .5f)); D.Quad(V(-1, -1), V(1, -1), V(-1, 1), V(1, 1), e.c, e.e.Pri == 1 && B.giant != null && B.giant.T > 0 && !ground ? .45f : e.e.Name == "maw" ? .72f : 1, FrameOf(e), ground ? 1 : 0); D.Flush(mStroke);
             }
         }
         void DrawForms()

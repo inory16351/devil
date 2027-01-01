@@ -77,7 +77,7 @@ namespace Pact
             var S = Stat(); int v = S.F[8]; double x = P.X0, z = P.Z0;
             if (v > 0 && f != null) switch (Kind)
             {
-                case DemonKind.Hunger: Burst(x, z, S.R * 1.1, 1.2 * S.Dmg * (v > 2 ? 2 : v > 1 ? 1.4 : 1), "maw", "auto", S.R * .40, 12); break;
+                case DemonKind.Hunger: Burst(x, z, S.R * 1.1, 1.2 * S.Dmg * (v > 2 ? 2 : v > 1 ? 1.4 : 1), "maw", "auto", S.R * .33, 12); break;
                 case DemonKind.Greed: for (int i = 0; i < 2 * v; i++) Pile.Add(new Coin { X = x + rnd.Range(-60, 60), Z = z + rnd.Range(-40, 40) }); break;
                 case DemonKind.Sloth: Puddle(x, z, S.R * (v > 2 ? 1.1 : v > 1 ? .9 : .75), S); break;
                 case DemonKind.Grudge: Form("hammer", f.X, 64, f.Z - 10, 32, 32, flip: f.X < P.X ? -1 : 1); Nail(f, S, v, .5 * S.Dmg, "proc"); break;
@@ -93,7 +93,7 @@ namespace Pact
             switch (Kind)
             {
                 case DemonKind.Hunger:
-                    { var f = L.OrderBy(o => o.Hp).First(); bool eat = !f.Boss && f.Hp <= f.MaxHp * new[] { .20, .25, .30 }[v - 1]; Form("maw", f.X, 10, f.Z + 4, S.R * .56, 40, delay: 4); After(12, () => { if (!Here(f)) return; Form("bite", f.X, 60, f.Z - 8, S.R * .46, 30, flip: f.X < P.X ? -1 : 1); Hurt(f, eat ? 1000 : 2.6 * S.Dmg, "proc"); OnSound?.Invoke("snap", 1); Stop(5); OnShake?.Invoke(.4, 0, -1); }); break; }
+                    { var f = L.OrderBy(o => o.Hp).First(); bool eat = !f.Boss && f.Hp <= f.MaxHp * new[] { .20, .25, .30 }[v - 1]; Form("maw", f.X, 10, f.Z + 4, S.R * .46, 40, delay: 4); After(12, () => { if (!Here(f)) return; Form("bite", f.X, 60, f.Z - 8, S.R * .46, 30, flip: f.X < P.X ? -1 : 1); Hurt(f, eat ? 1000 : 2.6 * S.Dmg, "proc"); OnSound?.Invoke("snap", 1); Stop(5); OnShake?.Invoke(.4, 0, -1); }); break; }
                 case DemonKind.Greed:
                     for (int i = 0; i <= v; i++) Pile.Add(new Coin { X = P.X + rnd.Range(-140, 140), Z = P.Z + rnd.Range(-80, 80) });
                     { int i = 0; foreach (var f in L.OrderBy(o => M.Hypot(o.X - P.X, o.Z - P.Z)).Take(3)) Form("rain", f.X, 3, f.Z - 4, 34 * S.Area, 40, delay: 6 + 6 * i++); }
@@ -132,7 +132,7 @@ namespace Pact
                     int pulled = 0; if (S.F[1] > 0) foreach (var o in Others(f, S.R * (1.7 + .5 * S.F[1]))) if (o.State == FoeState.Idle || o.State == FoeState.Stagger) { Stagger(o, 26); o.Vx = (f.X - o.X) * .07; o.Vz = (f.Z - o.Z) * .07; if (pulled++ < 2) Lash("tongue", f.X, f.Z, o.X, o.Z, 46, 46); }
                     // 첫 번째 핵심을 열면 세 번에 한 번, 두 번째를 열면 두 번에 한 번 바닥에서 입이 벌어진다
                     bool pit = S.Tier > 0 && ++swings % (S.Tier > 1 ? 2 : 3) == 0;
-                    void Bite(double x, double z, double r, double d, string by) { if (by == "auto" ? pit : r > S.R) Form("maw", x, 10, z + 4, r * .42, 34); else Fx("bite", x, 56, z - 8, r * .40, life: 30, flip: reachM); foreach (var o in InRange(x, z, r)) { o.Bitten = 40; if (S.F[0] > 0) { o.Bleed = 180; o.BleedDmg = .3 * S.Dmg * S.F[0]; } Hurt(o, d, by); } OnSound?.Invoke("chomp", 1); OnShake?.Invoke(by == "proc" ? .5 : .24, reachM, 0); Stop(by == "proc" ? 6 : 4); }
+                    void Bite(double x, double z, double r, double d, string by) { if (by == "auto" ? pit : r > S.R) Form("maw", x, 10, z + 4, r * .34, 34); else Fx("bite", x, 56, z - 8, r * .40, life: 30, flip: reachM); foreach (var o in InRange(x, z, r)) { o.Bitten = 40; if (S.F[0] > 0) { o.Bleed = 180; o.BleedDmg = .3 * S.Dmg * S.F[0]; } Hurt(o, d, by); } OnSound?.Invoke("chomp", 1); OnShake?.Invoke(by == "proc" ? .5 : .24, reachM, 0); Stop(by == "proc" ? 6 : 4); }
                     Bite(f.X, f.Z, S.R, S.D, "auto"); for (int i = 0; i < S.F[3]; i++) After(11 + i * 9, () => Bite(f.X + rnd.Range(-26, 26), f.Z, S.R * .72, S.D * .45, "proc")); if (rnd.Next() < S.P) After(16, () => Bite(f.X, f.Z, S.R * 1.7, S.Pd, "proc")); break;
                 case DemonKind.Greed:
                     { var L = Foes.Where(o => o.Alive).OrderBy(o => o == f ? -1 : M.Hypot(o.X - P.X, o.Z - P.Z)).ToList(); if (L.Count == 0) break;
