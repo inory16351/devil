@@ -137,7 +137,7 @@ namespace Pact
         // ---------- 거짓 ----------
         void Stand(double x, double z, DemonStat S, double delay = 0)
         {
-            After(delay, () => { double a = x, b = z; Room.Keep(ref a, ref b, 44); while (Decoys.Count > 4) { Decoys[0].E.Hold = 0; Decoys.RemoveAt(0); } var F = Ready(a, b).FirstOrDefault(); Decoys.Add(new Decoy { X = a, Z = b, S = S, F = F, E = Fx("decoy", a, 3, b - 2, 27 * (1 + .08 * S.Tier), life: 50, hold: 12) }); OnSound?.Invoke("call", .7); });
+            After(delay, () => { double a = x, b = z; Room.Keep(ref a, ref b, 44); while (Decoys.Count > 4) { Decoys[0].E.Hold = 0; Decoys.RemoveAt(0); } var F = Ready(a, b).FirstOrDefault(); Decoys.Add(new Decoy { X = a, Z = b, S = S, F = F, E = Fx("puddle", a, 1, b, 15 * (1 + .1 * S.Tier), life: 50, hold: 12, ground: true) }); OnSound?.Invoke("call", .7); });
         }
         void Pop(Decoy q, Foe by)
         {
@@ -150,7 +150,9 @@ namespace Pact
         {
             foreach (var q in Decoys.ToArray())
             {
-                q.T += dt; if (!Here(q.F)) q.F = Ready(q.X, q.Z).FirstOrDefault(); if (q.F != null) { double dx = q.F.X - q.X, dz = q.F.Z - q.Z, n = Math.Max(1, M.Hypot(dx, dz)); if (n > 76) { q.X += dx / n * 2.3 * dt; q.Z += dz / n * 2 * dt; } } q.E.X = q.X; q.E.Z = q.Z - 2;
+                q.T += dt; if (!Here(q.F)) q.F = Ready(q.X, q.Z).FirstOrDefault(); if (q.F != null) { double dx = q.F.X - q.X, dz = q.F.Z - q.Z, n = Math.Max(1, M.Hypot(dx, dz)); if (n > 76) { q.X += dx / n * 2.3 * dt; q.Z += dz / n * 2 * dt; } }
+                void Apart(double x, double z, double w) { double a = q.X - x, b = q.Z - z, d = Math.Max(1, M.Hypot(a, b)); if (d < w) { q.X += a / d * 1.6 * dt; q.Z += b / d * 1.2 * dt; } } // 서로 겹치면 누가 가짜인지 알아보기 어렵다
+                Apart(P.X, P.Z, 84); foreach (var o in Decoys) if (o != q) Apart(o.X, o.Z + .5, 78); Room.Keep(ref q.X, ref q.Z, 44); q.E.X = q.X; q.E.Z = q.Z;
                 if (q.T > q.L) Pop(q, null);
             }
             Decoys.RemoveAll(q => q.Done);

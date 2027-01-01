@@ -85,13 +85,14 @@ namespace Pact
                 c.Y = 280; c.Add($"{have} / {max}"); c.Button(have >= max ? "더 필요 없다" : "만들기 · 조각 " + cost, Ui.Look.Red, () => { G.Soul -= cost; if (k == 0) G.Seal++; else if (k == 1) G.Potion++; else { G.Candles++; hint = W.heroHint[Hub.Level]; } Again("만들기" + k); }, have < max && G.Soul >= cost).name = "만들기" + i;
             }
         }
+        public void Met() { tab = "악마"; Show("기억"); }
         void Memory()
         {
             Plain(); Bar(); back = "집"; Ui.Text(root, "기억의 나무", 60, 88, 400, 34, Ui.Bone, true); var ts = new[] { "조각", "거짓말", "악마" }; for (int i = 0; i < 3; i++) { string t = ts[i]; var b = Ui.Button(root, new[] { "기억 조각", "내가 한 거짓말", "만난 악마" }[i], 56 + new[] { 0, 130, 300 }[i], 136, new[] { 120, 160, 120 }[i], 38, Ui.Look.Plain, () => { tab = t; Show("기억"); }, true, 20); if (tab == t) { Ui.Fill(root, 62 + new[] { 0, 130, 300 }[i], 174, new[] { 108, 148, 108 }[i], 3, Ui.Red); first = b; } }
             var p = Ui.Paper(root, 60, 188, 1160, 450);
             if (tab == "조각") for (int j = 0; j < 4; j++) { float x = 40 + j * 274; Ui.Text(p, W.regions[j] + "의 신", x, 34, 250, 18, Ui.Ink, true); for (int k = 0; k < 3; k++) { bool on = j * 3 + k < G.Memory; float y = 68 + k * 112; Ui.Fill(p, x, y, 256, 100, on ? Art.Hex("#8b7758") : Art.Hex("#c9b48d")); Ui.Fill(p, x + 2, y + 2, 252, 96, Art.Hex(on ? "#f3e2c0" : "#e6d1a8")); Ui.Text(p, on ? "무덤 앞에 램프를 켠 사람은 누구였을까." : "아직 찾지 못했다", x + 14, y + 12, 228, 15, on ? Ui.Ink : Ui.Brown); } }
             else if (tab == "거짓말") { var c = new Column(p, 44, 36, 1070); if (G.Lies.Count == 0) c.Add("아직 한 거짓말이 없다. 악마를 속이면 여기에 적힌다. 앞서 한 말과 어긋나면 의심이 두 배로 오른다."); foreach (var l in G.Lies.Skip(Math.Max(0, G.Lies.Count - 6))) { var q = l.Split('|'); c.Small($"{q[0]}일째 · {q[1]}", 1); c.Add(q[2], 17, null, false, 5); c.Rule(6); } }
-            else for (int k = 0; k < W.demons.Length; k++) { bool on = k == G.Demon; float x = 150 + k % 5 * 215, y = k / 5 * 214; Ui.Stand(p, $"demon_{k}_{(on ? Hub.Evolution : 0)}", x, y + 178, 160, 150, on ? Color.white : new Color(.1f, .07f, .06f, .55f)); Ui.Text(p, on ? W.demons[k].n : "만나지 못했다", x - 100, y + 186, 200, 18, Ui.Ink, true, TextAnchor.UpperCenter); if (on) Ui.Text(p, W.demons[k].hint, x - 104, y + 210, 208, 13, Ui.Ink, false, TextAnchor.UpperCenter); }
+            else for (int k = 0; k < W.demons.Length; k++) { bool on = k == G.Demon; float x = 150 + k % 5 * 215, y = k / 5 * 208; Ui.Stand(p, $"demon_{k}_{(on ? Hub.Evolution : 0)}", x, y + 168, 160, 142, on ? Color.white : new Color(.1f, .07f, .06f, .55f)); Ui.Text(p, on ? W.demons[k].n : "만나지 못했다", x - 100, y + 174, 200, 18, Ui.Ink, true, TextAnchor.UpperCenter); if (on) Ui.Text(p, W.demons[k].hint, x - 104, y + 197, 208, 13, Ui.Ink, false, TextAnchor.UpperCenter); }
         }
         void Bed()
         {

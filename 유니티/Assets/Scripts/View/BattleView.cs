@@ -55,6 +55,7 @@ namespace Pact
         void AddFx(FxEvent e)
         {
             if (!Art.Fx.ContainsKey(e.Name) && (e.Name == "eink" || e.Name == "ebolt")) { e.Size *= e.Ground ? 1 : .7; e.Name = "ring"; e.Ground = true; }
+            if (e.Name == "gaze" && !Art.Fx.ContainsKey("gaze")) e.Name = "gloom"; // 질투의 눈은 아직 시트가 없다
             if (!Art.Fx.ContainsKey(e.Name)) return;
             if (e.Name == "ring" && e.Tone == Tone.Danger && B.P.State == HeroState.Dodge) return;
             bool foul = Foul(e); // 적의 공격은 악마의 이펙트를 밀어내지도, 밀려나지도 않는다 // 피하는 순간에는 회피 이펙트만 남긴다
@@ -140,7 +141,7 @@ namespace Pact
             foreach (var g in glows) g.t += Mathf.Max(dt, .5f); glows.RemoveAll(g => g.t >= g.l); foreach (var g in dry) g.t += Mathf.Max(dt, 1); dry.RemoveAll(g => g.t >= g.l); foreach (var f in forms) f.t = f.e.Time >= 0 ? (float)f.e.Time : f.t + dt; forms.RemoveAll(f => f.t >= (float)f.e.Life); if (waveT < 22) waveT += Mathf.Max(dt, .5f);
             foreach (var e in fx)
             {
-                if (Art.Fx[e.e.Name].b > 0) e.t += Mathf.Max(dt, .55f); else e.t += e.t < 0 ? Mathf.Max(dt, .55f) : frozen ? e.t < 2 ? 1 : e.t < 5 ? .05f : .35f : Mathf.Max(dt, .55f) * (e.old ? 2.6f : 1); var f = e.e.Follow; // 멈춘 동안에는 가장 센 장면에 머문다
+                if (Art.Fx[e.e.Name].b > 0) e.t += Mathf.Max(dt, .55f); else e.t += e.t < 0 ? Mathf.Max(dt, .55f) : frozen ? e.t < 2 ? 1 : e.t < 5 ? .05f : .35f : Mathf.Max(dt, .55f) * (e.old ? 2.6f : 1); var f = e.e.Follow; if (e.e.Hold > 0 && f == null) { e.x = (float)e.e.X; e.z = (float)e.e.Z; } // 분신의 고리는 분신을 따라간다. 멈춘 동안에는 가장 센 장면에 머문다
                 if (f != null) { if (B.Foes.Contains(f) && f.State != FoeState.Dead) { e.x = (float)(f.X + e.e.Ox); e.y = (float)(f.Y + e.e.Oy); e.z = (float)(f.Z + e.e.Oz); } else e.e.Hold = 0; }
                 if (e.e.Hold > 0) e.t = Mathf.Min(e.t, ((float)e.e.Hold + .5f) / 24 * (float)e.e.Life);
             }
@@ -196,6 +197,11 @@ namespace Pact
             }));
             foreach (var s in B.Shots) list.Add(((float)s.Z, () => { mark = s.F.NoParry ? .78f : 1; Lit(LightAt((float)s.X, (float)s.Z, L), true, .7f); mark = 0; Tint(C(1, .3f, .2f), .12f); var m = Art.Images[s.Kind]; Vector3 A = D.Proj((float)s.X, (float)s.Y, (float)s.Z), E = D.Proj((float)(s.X + s.Vx), (float)s.Y, (float)(s.Z + s.Vz)); float k = (s.Kind == "needle" ? .62f : s.Kind == "blob" ? .75f : s.Kind == "feather" ? .6f : .5f) * A.z, an = s.Lob || s.Kind == "pillow" || s.Kind == "bobbin" ? (float)s.T * .2f : Mathf.Atan2(E.y - A.y, E.x - A.x) + (s.Sway ? .35f * Mathf.Sin((float)(s.T * .12 + s.Seed)) : 0); D.Sprite(s.Kind, q => (Vector2)A + Rot(new Vector2((q.x - m.w / 2f) * k, (q.y - m.h / 2f) * k), Vector2.zero, an), mChar, 0); }));
             foreach (var o in B.Dolls) if (o.T >= 0) list.Add(((float)o.Z, () => { Lit(LightAt((float)o.X, (float)o.Z, L), true, .75f); Tint(C(.5f, .45f, 1), .06f); float t = (float)o.T; string n = o.State == 1 && (int)(t / 7) % 2 == 1 ? "doll_3" : o.State == 1 ? "doll_2" : o.State == 2 ? "doll_4" : "doll_1"; var m = Art.Images[n]; float k = .5f * (float)o.S.Big * (o.State == 3 ? 1 - Mathf.Clamp01(t / 16) : o.State == 0 ? Draw.Out(Mathf.Clamp01(t / 10)) : 1), up = o.State == 1 ? Mathf.Abs(Mathf.Sin(t * .33f + (float)o.Phase)) * 26 : o.State == 2 ? 54 + 6 * Mathf.Sin(t * .9f) : 0, w = m.w * m.k, h = m.h * m.k; var b = D.Proj((float)o.X, 0, (float)o.Z); D.Sprite(n, q => new Vector2(b.x + (q.x - w / 2) * o.M * k * b.z, b.y - ((h - q.y) * k + up * .8f) * b.z), mChar, 0); }));
+            foreach (var o in B.Decoys) list.Add(((float)o.Z, () => // 거짓의 분신. 주인공과 똑같이 움직이는 불빛 허깨비로 그린다
+            {
+                float t = (float)o.T, a = Mathf.Clamp01(t / 10) * (.76f + .08f * Mathf.Sin(t * .21f)); Lit((1.7f, 0, 1), true, 1.7f); D.Block.SetFloat("_Thin", 1 - a); Tint(C(1, .36f, .08f), .8f); if (t < 12) Ds(.2f * (1 - t / 12), 7);
+                hero.Build(D, hero.Now, (float)o.X, (float)o.Z, 0, true, HeroPart, (n, fn) => { Tint(C(1, .8f, .42f), 1); foreach (var q in new[] { new Vector2(-1.8f, 0), new Vector2(1.8f, 0), new Vector2(0, 1.8f), new Vector2(0, -1.6f) }) D.Sprite(n, v => fn(v) + q, mChar, 0); Tint(C(1, .36f, .08f), .8f); }); D.Block.SetFloat("_Thin", 0); Ds(0);
+            }));
             list.Add((pz, () =>
             {
                 var sl = LightAt(px, pz, L, 1); Lit((.92f + Mathf.Min(sl.s * .18f, .3f) + lb * .2f, Mathf.Clamp((lx - px) / 30, -1, 1), lz < pz ? 1 : .72f), true); bool dg = P.State == HeroState.Dodge; Tint(dg ? C(.35f, .6f, 1) : C(1, .9f, .8f), dg && T < 14 ? .1f : (float)P.Flash * .8f); if (dg && T < 11) Ds(.16f * Mathf.Sin(Mathf.PI * T / 11), 7); int df = dg ? HeroRig.DodgeFrame(P.T) : 0;
@@ -260,7 +266,7 @@ namespace Pact
             if (waveT < 22) { var q = D.Proj(waveX, 40, waveZ); wave = new Vector4(q.x, q.y, waveT * 30, waveS * (1 - waveT / 22)); } else wave = new Vector4(0, 0, -999, 0); cb.SetGlobalVector("_Wave", wave); var cc = D.Proj(zx, 60, zz); cb.SetGlobalVector("_CC", new Vector4(cc.x / W, cc.y / H)); cb.SetGlobalFloat("_Ca", ca); cb.SetGlobalFloat("_Hurt", Mathf.Max(hurt * .6f, B.Result.Finished && !B.Result.Won ? .6f : 0)); cb.SetGlobalFloat("_Fade", B.Passing > 0 ? B.Passing < 27 ? Mathf.Clamp01((float)B.Passing / 22) : Mathf.Clamp01((104 - (float)B.Passing) / 16) : 0); Pass(Out, tL, 2); Graphics.ExecuteCommandBuffer(cb);
         }
         static bool IsNew(Fx e) => Art.Fx[e.e.Name].b == 0 && e.e.Hold <= 0; // 새로 모델링한 이펙트
-        static readonly HashSet<string> Foot = new HashSet<string> { "crown", "spikes", "harden", "heavy", "hand", "wick", "rain", "ebolt", "eblade", "esand", "grasp", "shine", "tear", "geyser", "weep", "coil", "thorns", "decoy", "tails" }; // 바닥에 발을 딛고 서는 이펙트
+        static readonly HashSet<string> Foot = new HashSet<string> { "crown", "spikes", "harden", "heavy", "hand", "wick", "rain", "ebolt", "eblade", "esand", "grasp", "shine", "tear", "geyser", "weep", "coil", "thorns", "tails" }; // 바닥에 발을 딛고 서는 이펙트
         void Strokes(bool ground)
         {
             if (ground && Art.Fx.ContainsKey("ewave")) foreach (var v in B.Waves) // 퍼지는 고리의 장면은 시간이 아니라 반지름에 맞춘다

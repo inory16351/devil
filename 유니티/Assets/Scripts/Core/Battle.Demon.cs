@@ -106,7 +106,8 @@ namespace Pact
         }
         void Puddle(double x, double z, double r, DemonStat S)
         {
-            bool sad = Kind == DemonKind.Sorrow; if (sad && S.B > 0) foreach (var o in Pools.Where(o => !o.Done && M.Hypot(o.X - x, o.Z - z) > 60).OrderBy(o => M.Hypot(o.X - x, o.Z - z)).Take(S.B).Where(o => M.Hypot(o.X - x, o.Z - z) < 620)) Roll(o.X, o.Z, x, z, S.Dmg);
+            bool sad = Kind == DemonKind.Sorrow; var same = sad ? Pools.Find(o => !o.Done && M.Hypot(o.X - x, o.Z - z) < o.R * .9) : null; if (same != null) { same.T = Math.Min(same.T, 30); return; } // 물이 고인 자리에는 새로 만들지 않고 그 웅덩이가 다시 차오른다
+            if (sad && S.B > 0) foreach (var o in Pools.Where(o => !o.Done && M.Hypot(o.X - x, o.Z - z) > 60).OrderBy(o => M.Hypot(o.X - x, o.Z - z)).Take(S.B).Where(o => M.Hypot(o.X - x, o.Z - z) < 620)) Roll(o.X, o.Z, x, z, S.Dmg);
             while (Pools.Count > 7) { Pools[0].E.Hold = 0; Pools.RemoveAt(0); } Pools.Add(new Pool { X = x, Z = z, R = r, S = S, E = Fx(sad ? "puddle" : "pool", x, 1, z, r / 2.7, life: 44, hold: 14, ground: true) });
         }
         void Nail(Foe f, DemonStat S, int n, double d, string by = "auto")
