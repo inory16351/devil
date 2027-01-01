@@ -15,7 +15,7 @@ namespace Pact
     public sealed class DemonStat
     {
         public int[] F, G; public int Tier; public bool Both;
-        public double Dmg, Area, T, Dot, Big, D, R, P, Pd; public int Num, Calls, Gamble, Revenge, Curse; public double Every; public double[] Parry; public bool Show;
+        public double Often = 1, Dmg, Area, T, Dot, Big, D, R, P, Pd; public int Num, Calls, Gamble, Revenge, Curse; public double Every; public double[] Parry; public bool Show;
     }
 
     /// <summary>주인공의 수련 단계와 연 기술 수.</summary>
@@ -26,13 +26,14 @@ namespace Pact
         public int Charm, Insight, Nerve, Calm;                                 // 화술. 카리스마, 통찰, 담력, 평정심
         public int Talk;                                                        // 예전 저장에만 있는 값. 불러올 때 화술로 옮긴다
         public void Upgrade() { if (Talk > 0) { Charm = Math.Max(Charm, Talk); Insight = Math.Max(Insight, Talk - 1); Talk = 0; } }
-        public HeroGrowth Clone() => (HeroGrowth)MemberwiseClone();
+        public int[] Web = new int[HeroWeb.N], Lean = new int[4];                // 그물에서 켠 마디, 성향에 쌓인 선택
+        public HeroGrowth Clone() { var w = (HeroGrowth)MemberwiseClone(); w.Web = (int[])Web.Clone(); w.Lean = (int[])Lean.Clone(); return w; }
     }
 
     /// <summary>시간은 모두 60분의 1초 단위다.</summary>
     public sealed class HeroStat
     {
-        public int Hp, Dash, Guard, Gap, Perfect, Safe, Cd, Will; public double Glare, Speed, Slide, Back, Deep, Ease;
+        public int Hp, Dash, Guard, Gap, Perfect, Safe, Cd, Will; public double Glare, Speed, Slide, Back, Deep, Ease, Warm, Bold = 1, Sly = 1;
         public bool Firm, Breath, Calm, Last, Shade, Opening, Still, Wide, Chain, Relight;
     }
 
@@ -41,7 +42,7 @@ namespace Pact
     /// <summary>강화.js를 옮긴 성장 규칙.</summary>
     public static class Rules
     {
-        public const int NodeCount = 10, Rank = 3, Stages = 5;
+        public const int NodeCount = 10, NodeLen = 14, Rank = 3, Stages = 5;
         public static readonly DemonDef[] Demons =
         {
             new DemonDef { Name = "허기", Interval = 2.6, Damage = 1.9, Range = 95, ProcChance = .12, ProcDamage = 3, Every = new[] { 12, 10, 8 } },
@@ -67,6 +68,8 @@ namespace Pact
                 int r = k < ranks.Length ? ranks[k] : 0; f[k] = FxLevel(r, k); if (r == 0) continue;
                 if (Core[k] > 0) top = Math.Max(top, Core[k]); else up[Kind[k]] += Value[k] * (1 + .6 * (r - 1));
             }
+            // 흔들리는 매듭 넷. 한 번에 온전히 엮이면 2, 반만 엮이면 1이다
+            double often = 1; for (int k = NodeCount; k < ranks.Length && k < NodeLen; k++) for (int h = 0; h < ranks[k]; h++) { int e = new[] { 0, 1, 2, 3, 1, 0, 3, 2 }[(k - NodeCount) * 2 + h]; if (e == 3) often *= 1.25; else up[e] += e == 2 ? .08 : .10; }
             bool both = top > 2 && ranks[2] > 0 && ranks[6] > 0; int core = ranks[2] > 0 ? ranks[6] > 0 ? 2 : 1 : 0;
             int Is(int d, int b) => i == d ? branch == b ? core : both ? 1 : 0 : 0;
             double dmg = up[0], area = up[1], T = def.Interval / up[2], dot = 1, big = 1; int num = def.Count, q;
@@ -81,12 +84,18 @@ namespace Pact
             return new DemonStat
             {
                 F = f, G = Enumerable.Range(0, NodeCount).Select(k => Core[k] > 0 || k > 6 || k >= ranks.Length ? 0 : Math.Max(0, ranks[k] - 1)).ToArray(), Tier = core, Both = both, Dmg = dmg, Area = area, T = T, Num = num, Dot = dot, Big = big, D = def.Damage * dmg, R = def.Range * area,
-                P = Math.Min(.6, def.ProcChance * new[] { 1, 1.7, 2.5 }[core]), Pd = def.ProcDamage * dmg, Every = f[7] > 0 ? def.Every[f[7] - 1] : 0,
+                Often = often, P = Math.Min(.6, def.ProcChance * often * new[] { 1, 1.7, 2.5 }[core]), Pd = def.ProcDamage * dmg, Every = f[7] > 0 ? def.Every[f[7] - 1] : 0,
                 Calls = both ? 2 : 3, Gamble = Is(1, 1), Revenge = 2 * Is(3, 0), Curse = Is(3, 1), Parry = new[] { 0, 1.6, 3.2, 4, 5 }.Select(v => v * dmg).ToArray(), Show = core > 1
             };
         }
 
-        public static HeroStat Hero(HeroGrowth w) => new HeroStat
+        /// <summary>그물에서 켠 마디에 성향과 이음을 더한다.</summary>
+        public static HeroStat Hero(HeroGrowth w)
+        {
+            var s = Body(w); int a = Lean.Level(w, 0), b = Lean.Level(w, 1), c = Lean.Level(w, 2), d = Lean.Level(w, 3); s.Warm = .08 * a; s.Perfect += (b + 1) / 2; s.Gap -= b; s.Bold = 1 + .05 * c; s.Sly = 1 + .12 * d;
+            if (HeroWeb.Bond(w, 0)) s.Safe += 2; if (HeroWeb.Bond(w, 1)) s.Cd -= 6; if (HeroWeb.Bond(w, 2)) s.Hp++; if (HeroWeb.Bond(w, 3)) s.Ease += 2; if (HeroWeb.Bond(w, 5)) s.Deep *= 1.1; return s;
+        }
+        static HeroStat Body(HeroGrowth w) => new HeroStat
         {
             Hp = 5 + w.Life, Firm = w.Will > 0, Breath = w.Will > 1, Glare = w.Will > 2 ? 1.35 : 1, Calm = w.Will > 3, Ease = w.Will > 4 ? 4 : 0, Last = w.Will > 5,
             Speed = w.Dodge > 0 ? 1.1 : 1, Slide = w.Dodge > 1 ? 1.25 : 1, Shade = w.Dodge > 2, Opening = w.Dodge > 3, Still = w.Dodge > 4,
@@ -120,7 +129,7 @@ namespace Pact
         public const int CutPersuade = 3, CutPromise = 3, CutDeceive = 5, LoseCorruption = 3, ForcedLoseCorruption = 6, LoseGain = 2, RecoverPerDay = 1, MaxPerDay = 25;
         public static int DemonMind(DemonKind d, int[] ranks, int cut = 0)
         {
-            int m = DemonBase[(int)d]; for (int k = 0; k < ranks.Length && k < NodeCount; k++) m += ranks[k] * NodeMind[k];
+            int m = DemonBase[(int)d]; for (int k = 0; k < ranks.Length && k < NodeCount; k++) m += ranks[k] * NodeMind[k]; for (int k = NodeCount; k < ranks.Length; k++) m += 2 * ranks[k];
             return Math.Max(0, m - cut);
         }
         public static int HeroMind(HeroGrowth w, int candles = 0) =>

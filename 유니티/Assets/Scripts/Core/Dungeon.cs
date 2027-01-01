@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Pact
 {
-    public enum RoomKind { Fight, Rest, Memory, Altar, Boss }
+    public enum RoomKind { Fight, Rest, Memory, Altar, Boss, Event }
     /// <summary>지도에 찍히는 스테이지 하나. Kind는 그 스테이지에 숨은 특별한 필드를 뜻한다.</summary>
     public sealed class RoomNode { public RoomKind Kind; public bool Hard; public List<int> To = new List<int>(); public int X; public double Y; }
 
@@ -44,7 +44,7 @@ namespace Pact
     /// <summary>스테이지 안의 싸움터나 쉼터 하나.</summary>
     public sealed class Field
     {
-        public RoomKind Kind; public double X, Z, A, C; public int GridX, GridZ, From = -1, Wave; public int[] Waves = new int[0]; public double[] Bend; public bool Seen, Done; public readonly List<double[]> Mouths = new List<double[]>();
+        public RoomKind Kind; public double X, Z, A, C; public int GridX, GridZ, From = -1, Wave, Event = -1; public int[] Waves = new int[0]; public double[] Bend; public bool Seen, Done; public readonly List<double[]> Mouths = new List<double[]>();
         public bool Fight => Kind == RoomKind.Fight || Kind == RoomKind.Boss;
         /// <summary>가운데는 0, 길목은 1이다.</summary>
         public double Far(double x, double z) => M.Hypot((x - X) / A, (z - Z) / C);
@@ -60,7 +60,7 @@ namespace Pact
 
         public Room(double seed, int exits, RoomKind kind, int layer = 0, bool hard0 = false, int more = 0)
         {
-            Kind = kind; R = new Rng(seed); Lay(layer, hard0, more); var first = Fields[0]; var last = Fields.Last(f => f.Kind != RoomKind.Rest && f.Kind != RoomKind.Memory && f.Kind != RoomKind.Altar);
+            Kind = kind; R = new Rng(seed); Lay(layer, hard0, more); var first = Fields[0]; var last = Fields.Last(f => f.Fight);
             // 땅 모양: 필드마다 타원 하나에 덩어리를 몇 개 붙인다
             var el = new List<double[]>(); var core = new List<double[]>();
             foreach (var f in Fields)
@@ -119,10 +119,12 @@ namespace Pact
                 for (int k = 0; k < waves; k++) f.Waves[k] = boss ? k < 2 ? 2 : 3 : size + (k == waves - 1 && (hard || boss) ? 1 : 0) + (k == 0 && more > 0 && i == fights - 1 ? 1 : 0);
             }
             no.Add((x, z + 1));
-            if (Kind != RoomKind.Fight && Kind != RoomKind.Boss)
+            // 곁길 끝의 특별한 자리. 첫 스테이지에는 늘, 그 뒤로는 이따금 선택을 묻는 만남이 하나 더 있다
+            void Side(RoomKind kind)
             {
-                var from = Enumerable.Range(0, fights).OrderBy(_ => R.Next()).ToList(); foreach (int i in from) { var n = Free(Fields[i].GridX, Fields[i].GridZ, true); if (n == null) continue; Put(Kind, n.Value.Item1, n.Value.Item2, i); break; }
+                var from = Enumerable.Range(0, fights).OrderBy(_ => R.Next()).ToList(); foreach (int i in from) { var n = Free(Fields[i].GridX, Fields[i].GridZ, true); if (n == null) continue; Put(kind, n.Value.Item1, n.Value.Item2, i); break; }
             }
+            if (Kind != RoomKind.Fight && Kind != RoomKind.Boss) Side(Kind); if (Kind != RoomKind.Boss && (layer == 0 || R.Next() < .6)) Side(RoomKind.Event);
             double ox = (Fields.Min(f => f.GridX) + Fields.Max(f => f.GridX)) / 2.0, oz = (Fields.Min(f => f.GridZ) + Fields.Max(f => f.GridZ)) / 2.0;
             foreach (var f in Fields) { f.X = (f.GridX - ox) * StepX + (R.Next() - .5) * 260; f.Z = (f.GridZ - oz) * StepZ + (R.Next() - .5) * 120; }
         }

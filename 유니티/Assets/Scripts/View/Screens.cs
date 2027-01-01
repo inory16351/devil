@@ -8,7 +8,7 @@ using UnityEngine.UI;
 namespace Pact
 {
     /// <summary>전투 밖의 화면. 은신처를 걸어 다니다가 물건을 들여다보면 그 화면이 열린다.</summary>
-    public sealed class Screens
+    public sealed partial class Screens
     {
         const string Key = "devil_pact_1"; public Hub Hub; public HubView View; public string Now = ""; public Action<Battle> Fight; public Action Practice; readonly Canvas canvas; readonly Sound sound; readonly System.Random random; readonly int height; public int ScreenRandom;
         RectTransform root, stage; public RectTransform Root => root; Button first; string back, before = "집", tab = "조각", hint = ""; int node, newDemon; Homecoming home; Text say, near, menuHint; Image nearBox; Button nearButton;
@@ -76,43 +76,7 @@ namespace Pact
         {
             Plain(); Bar(); back = "집"; Ui.Text(root, "빈 식탁", 60, 92, 500, 34, Ui.Bone, true); Ui.Cover(root, "bg_table", 60, 150, 656, 486); var p = Ui.Paper(root, 750, 210, 470, 330); var c = new Column(p, 44, 44, 382); c.Head("미리 해 두기"); c.Add(D.prep + "."); c.Small($"다음에 {D.n}의 악마를 설득할 때 룰렛의 성공 칸이 3개 늘어난다. 던전에 다녀오면 사라진다.", 18); first = c.Button(G.Prep ? "준비해 두었다" : "준비한다", Ui.Look.Red, () => { G.Prep = true; Show("식탁"); }, !G.Prep);
         }
-        static readonly Vector2[] At = { new Vector2(56, 310), new Vector2(56, 180), new Vector2(156, 245), new Vector2(266, 120), new Vector2(266, 245), new Vector2(266, 370), new Vector2(374, 245), new Vector2(470, 120), new Vector2(470, 370), new Vector2(500, 245) }; static readonly int[] Links = { 0, 1, 1, 2, 2, 3, 2, 4, 2, 5, 3, 6, 4, 6, 5, 6, 6, 7, 6, 8, 7, 9, 8, 9 };
-        void Altar()
-        {
-            Plain(); Bar(); back = "집"; Ui.Pic(root, "seal_" + G.Demon, 60, 130, 270, 262, new Color(1, 1, 1, .8f)); Ui.Stand(root, Pic(), 195, 620, 262, 400); var l = new Column(root, 60, 88, 280, true); l.Head("계약 제단", 34, 6); if (hint != "") l.Add(hint, 16);
-            var p = Ui.Paper(root, 356, 88, 864, 548); float ox = 18, oy = 6; for (int k = 0; k < Links.Length; k += 2) { Vector2 a = At[Links[k]], b = At[Links[k + 1]], d = b - a; var r = Ui.Fill(p, ox + a.x, oy + a.y - 1.5f, d.magnitude, 3, G.Nodes[Links[k + 1]] > 0 ? Ui.Red : Art.Hex("#8b7758")).rectTransform; r.pivot = new Vector2(0, .5f); r.anchoredPosition = new Vector2(ox + a.x, -oy - a.y); r.localEulerAngles = new Vector3(0, 0, -Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg); }
-            string Name(int k) => k == 2 && G.Nodes[2] == 0 ? D.branch[0] + " 또는 " + D.branch[1] : D.Name(k, G.Branch);
-            for (int k = 0; k < Rules.NodeCount; k++)
-            {
-                int q = k; bool core = Hub.IsCore(k), on = G.Nodes[k] > 0; float s = core ? 92 : 70, x = ox + At[k].x, y = oy + At[k].y; if (k == node) Ui.Pic(p, "ui_node", x - s / 2 - 7, y - s / 2 - 7, s + 14, s + 14, new Color(1, .75f, .25f)); var b = Ui.Button(p, "", x - s / 2, y - s / 2, s, s, Ui.Look.Plain, () => { node = q; hint = ""; Again("노드" + q); }); b.name = "노드" + k; if (!on && !(Hub.Open(k) && Hub.Met(k))) Ui.Fill(b.transform, s * .14f, s * .14f, s * .72f, s * .72f, Art.Hex("#a99b7f")).sprite = Circle();
-                var im = b.GetComponent<Image>(); im.sprite = Art.Pic(on ? "ui_node_on" : Hub.Open(k) && Hub.Met(k) ? "ui_node" : "ui_node_lock"); var cb = b.colors; cb.normalColor = Color.white; cb.highlightedColor = cb.selectedColor = new Color(1, .86f, .6f); cb.pressedColor = Ui.Gold; b.colors = cb; if (!core) Ui.Text(b.transform, Dots(G.Nodes[k], Rules.Rank), 0, 0, s, 12, on ? Art.Hex("#fff5e6") : Ui.Ink, false, TextAnchor.MiddleCenter, s);
-                var lb = Ui.Text(p, Name(k), x - 54, y + s / 2 + 1, 108, 14, Ui.Ink, k == node, TextAnchor.UpperCenter); lb.gameObject.AddComponent<Outline>().effectColor = Art.Hex("#f0dcb8"); if (k == node) first = b;
-            }
-            Ui.Text(p, "유산: " + (G.Legacy != "" ? G.Legacy : "아직 없다. 악마를 제물로 바치면 스킬 하나가 남는다"), 44, 488, 540, 15, Ui.Brown);
-            int i = node, n = G.Nodes[i]; bool full = n >= Hub.MaxRank(i), can = Hub.CanRaise(i); int cost = full ? 0 : Rules.DemonCost(i, n); var c = new Column(p, 590, 34, 236); c.Head(Name(i)); if (i == 2 && n == 0) for (int b = 0; b < 2; b++) c.Add($"{D.branch[b]}: {D.branchText[b]}.", 16, null, false, 4); else c.Add(D.Text(i, n, G.Branch) + ".", 16);
-            if (n > 0 && !full && !Hub.IsCore(i)) { var tx = D.Text(i, n + 1, G.Branch); c.Small($"{n + 1}단계: {tx.Substring(tx.IndexOf(". ") + 2)}"); } if (!full) { Preview(c, g => g.Nodes[i]++); if (Hub.Open(i) && Hub.Met(i)) { var o = Hub.Omen(i); if (o != "") c.Small(o); } }
-            string why = full ? "끝까지 올렸다" : !Hub.Open(i) ? i == 9 ? "권능과 호응을 먼저 열어야 한다" : i > 6 ? "두 번째 핵심 노드를 먼저 열어야 한다" : "앞의 노드를 먼저 열어야 한다" : !Hub.Met(i) ? $"조건: {D.quest[Rules.Core[i] - 1]} ({Mathf.Min(Hub.Quest, Hub.Need(i))} / {Hub.Need(i)})" : G.Soul < cost ? $"영혼 조각 {cost}개가 필요하다" : ""; if (why != "") c.Small(why);
-            if (!full) { if (i == 2) for (int b = 0; b < 2; b++) { int q = b; c.Button($"{D.branch[b]} 열기 · {cost}", Ui.Look.Red, () => Raise(q), can); } else c.Button($"{(n > 0 ? "올리기" : "열기")} · 조각 {cost}", Ui.Look.Red, () => Raise(0), can).name = "올리기"; } if (G.Captive >= 0) { c.Y += 8; c.Button("봉인한 악마 보기", Ui.Look.Dark, () => { newDemon = G.Captive; Show("새악마"); }); }
-        }
-        void Raise(int branch) { hint = Hub.Raise(node, branch); sound.Play("call", .7f); Again("올리기"); }
         static Sprite circle; static Sprite Circle() { if (circle != null) return circle; var t = new Texture2D(64, 64, TextureFormat.RGBA32, false); for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++) t.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(31 - new Vector2(x - 31.5f, y - 31.5f).magnitude))); t.Apply(); return circle = Sprite.Create(t, new Rect(0, 0, 64, 64), new Vector2(.5f, .5f)); }
-        bool speech; void Train()
-        {
-            Plain(); Bar(); back = "집"; Ui.Text(root, "촛불 못", 40, 92, 170, 34, Ui.Bone, true); Ui.Stand(root, "hero", 112, 620, 145, 420); var p = Ui.Paper(root, 206, 86, 1034, 552); var a = new Column(p, 40, 26, 450); a.Head("수련", 23, 4); var tr = W.trains; int b0 = speech ? Hub.BodyTrains : 0, b1 = speech ? tr.Length : Hub.BodyTrains;
-            for (int i = 0; i < 2; i++) { bool sp = i == 1; var tb = Ui.Button(p, sp ? "화술" : "몸과 마음", 130 + i * 124, 24, 116, 34, Ui.Look.Plain, () => { speech = sp; Again(sp ? "화술 탭" : "몸 탭"); }, true, 18); tb.GetComponentInChildren<Text>().color = speech == sp ? Ui.Ink : Ui.Brown; tb.name = sp ? "화술 탭" : "몸 탭"; if (speech == sp) Ui.Fill(p, 138 + i * 124, 58, 100, 3, Ui.Red); }
-            a.Y += 6; for (int i = b0; i < b1; i++)
-            {
-                int k = i, r = Hub.Train(G.Hero, i), mx = tr[i].t.Length - 1; bool max = r >= mx; int c = max ? 0 : Rules.TrainCost(Hub.Trains[i], r); float y = a.Y; a.Rule(5); if (speech) Ui.Pic(p, StatPic(tr[i].n[0]), a.X + 74, a.Y - 2, 24, 24, Ui.Brown); Ui.Text(p, tr[i].n[0], a.X, a.Y, 200, 17, Ui.Ink, true); Ui.Text(p, Dots(r, mx), a.X + 170, a.Y, 150, 15, Ui.Red); Ui.Text(p, tr[i].t[r], a.X, a.Y + 24, 334, 14, Ui.Ink); if (!max) Ui.Text(p, "다음: " + tr[i].t[r + 1], a.X, a.Y + 44, 334, 14, Ui.Green, true);
-                var b = Ui.Button(p, max ? "완료" : "조각 " + c, a.X + 346, a.Y + 10, 104, 44, Ui.Look.Red, () => { hint = Hub.TrainUp(k); sound.Play("good", .5f); Again("수련" + k); }, !max && G.Soul >= c, 16); b.name = "수련" + i; a.Y = y + (speech ? 100 : 78);
-            }
-            var s = new Column(p, 530, 26, 464); s.Head("기술", 23, 4); for (int i = 0; i < W.skills.Length; i++)
-            {
-                int k = i, n = Hub.Skill(G.Hero, i), m = W.skills[i].n.Length; float y = s.Y; s.Rule(4); Ui.Text(p, W.skills[i].k, s.X, s.Y, 80, 18, Ui.Ink, true); Ui.Text(p, $"{n} / {m}", s.X + 44, s.Y + 3, 60, 15, Ui.Brown); float x0 = s.X + 26, dx = (s.W - 60) / (m - 1); for (int j = 0; j < m; j++) { float x = x0 + dx * j; if (j > 0) Ui.Fill(p, x - dx + 17, s.Y + 41, dx - 34, 3, j <= n ? Ui.Red : Art.Hex("#8b7758")); }
-                for (int j = 0; j < m; j++) { float x = x0 + dx * j; if (j > n) Ui.Fill(p, x - 13, s.Y + 29, 26, 26, Art.Hex("#a99b7f")).sprite = Circle(); Ui.Pic(p, j < n ? "ui_node_on" : j == n ? "ui_node" : "ui_node_lock", x - 18, s.Y + 24, 36, 36); Ui.Text(p, W.skills[i].n[j], x - dx / 2 + 1, s.Y + 60, dx - 2, 12, Ui.Ink, false, TextAnchor.UpperCenter); }
-                if (n < m) { int c = Rules.HeroSkillCost(n); Ui.Text(p, W.skills[i].n[n], s.X, s.Y + 84, 340, 15, Ui.Ink, true); Ui.Text(p, W.skills[i].t[n], s.X, s.Y + 103, 346, 14, Ui.Ink); var b = Ui.Button(p, "조각 " + c, s.X + 360, s.Y + 90, 104, 44, Ui.Look.Red, () => { hint = Hub.Learn(k); sound.Play("good", .5f); Again("기술" + k); }, G.Soul >= c, 16); b.name = "기술" + i; } else Ui.Text(p, "모두 배웠다.", s.X, s.Y + 100, 340, 15, Ui.Ink); s.Y = y + 151;
-            }
-            s.Rule(3); s.Add(hint != "" ? hint : W.look[Hub.Level], 14, Ui.Brown);
-        }
         void Bench()
         {
             Plain(); Bar(); back = "집"; Ui.Text(root, "공방", 60, 92, 400, 34, Ui.Bone, true); for (int i = 0; i < 3; i++)
@@ -200,6 +164,7 @@ namespace Pact
                 if (ask) { var ev = b.gameObject.AddComponent<UnityEngine.EventSystems.EventTrigger>(); foreach (var ty in new[] { UnityEngine.EventSystems.EventTriggerType.PointerEnter, UnityEngine.EventSystems.EventTriggerType.Select }) { var en = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = ty }; en.callback.AddListener(_ => Look(k)); ev.triggers.Add(en); } }
                 if (i == 0) first = b; c.Y += h + 6;
             }
+            if (talk.Chosen != null) { int l = Lean.Of(talk.Chosen.k); var lb = Ui.Text(root, Lean.Names[l], 486, 404, 60, 17, Ui.Bone, true); Ui.Pic(root, "ui_lean_" + l, 454, 400, 27, 27, Ui.Gold); lb.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(1.5f, -1.5f); } // 방금 한 말이 키우는 성향
             if (ask) Look(0); if (ask) return; float by = Mathf.Max(under, 610); if (talk.State == TalkState.Retry) { first = Ui.Button(root, $"마음을 가라앉히고 다시 돌린다 · {talk.Focus}번 남음", 652, by, 372, 58, Ui.Look.Red, () => { talk.Retry(); sound.Play("tell", 1); Show("대화"); }, true, 17); Ui.Button(root, "받아들인다", 1034, by, 194, 58, Ui.Look.Dark, () => { talk.Accept(); sound.Play("hurt", .8f); Show("대화"); }, true, 17); return; }
             first = Ui.Button(root, spin >= 0 ? "인장이 돈다" : talk.Next, 652, by, 576, 58, Ui.Look.Red, Press, spin < 0, 20);
         }

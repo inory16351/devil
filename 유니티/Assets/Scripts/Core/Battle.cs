@@ -50,13 +50,13 @@ namespace Pact
 
     public sealed class EnemyDef { public double Scale, Hp, Wind, Recover, Far, Speed, Shadow, Fly, Duration, Line, LockAt; }
 
-    public sealed class RunResult { public int Soul, Kills, Hits, Memory, Altar, Progress, Potions; public bool Last, Finished, Won; }
+    public sealed class RunResult { public int Soul, Kills, Hits, Memory, Altar, Progress, Potions, Found, Er, Su; public int[] Lean = new int[4]; public bool Last, Finished, Won; }
 
     /// <summary>전투 규칙. 1초에 60번 Tick을 부른다. 화면과 소리는 이벤트로만 알린다.</summary>
     public sealed partial class Battle
     {
         public readonly HeroBody P = new HeroBody(); public List<Foe> Foes = new List<Foe>(); public List<Mark> Marks = new List<Mark>(); public List<Shot> Shots = new List<Shot>();
-        public readonly HeroStat Hero; public readonly DepthStat Depth; public readonly DemonKind Kind; public readonly int[] Ranks; public readonly int Branch, Region, PotionMax;
+        public readonly HeroStat Hero; public readonly DepthStat Depth; public readonly DemonKind Kind; public readonly int[] Ranks; public readonly int Branch, Region; public int PotionMax;
         public Room Room; public List<List<RoomNode>> Map; public int Layer, Lane; public double RunSeed; public RoomNode Node => Map[Layer][Lane]; public RunResult Result = new RunResult();
         public double InputX, InputZ; public int Frame, Freeze; public double Slow, SlowTo = 1, TimeScale = 1; public double Open, Passing; /// 지금 서 있거나 마지막으로 싸운 필드
         public Field Spot; /// 길목이 막혀 있는 동안 참이다
@@ -83,7 +83,7 @@ namespace Pact
 
         public Battle(DemonKind kind, int[] ranks, int branch, HeroGrowth hero, int region, int stage, double seed, int potions = 0)
         {
-            Kind = kind; Ranks = ranks; Branch = branch; Hero = Rules.Hero(hero); Region = region; PotionMax = potions; Depth = Rules.Depth(Rules.DepthOf(region, stage));
+            Kind = kind; Ranks = ranks; Branch = branch; Hero = Rules.Hero(hero); grow = hero; Region = region; PotionMax = potions; Depth = Rules.Depth(Rules.DepthOf(region, stage));
             rnd = new Rng(seed + 11); RunSeed = seed; Map = RunMap.Make(seed); P.Hp = P.Max = Hero.Hp;
         }
         public void Begin() => Enter();
@@ -92,7 +92,7 @@ namespace Pact
         void Enter()
         {
             var n = Node; Foes.Clear(); Marks.Clear(); Shots.Clear(); pend = null; ResetDemon(); token = 70; spawned = left = 0; Open = 0; Locked = false; roomHits = 0; spawnT = 50; pairT = 0;
-            Room = new Room(RunSeed + Layer * .913 + Lane * .371, Math.Max(1, n.To.Count), n.Kind, Layer, n.Hard, Depth.More); Spot = Room.Fields[0];
+            Room = new Room(RunSeed + Layer * .913 + Lane * .371, Math.Max(1, n.To.Count), n.Kind, Layer, n.Hard, Depth.More); Spot = Room.Fields[0]; Meet();
             P.X = Room.Entry[0]; P.Z = Room.Entry[1] + 50; P.Mx = P.Mz = P.Vx = P.Vz = 0; Set(HeroState.Idle); OnRoom?.Invoke();
         }
         /// <summary>싸워야 할 필드를 모두 끝냈는지.</summary>
@@ -113,7 +113,7 @@ namespace Pact
             else if (Foes.Count == 0)
             {
                 if (Spot.Wave + 1 < Spot.Waves.Length) { if ((calm += dt) > 46) { calm = 0; Spot.Wave++; left = Spot.Waves[Spot.Wave]; spawnT = 0; OnSound?.Invoke("tell", 1); OnHero?.Invoke("wave"); } }
-                else { Locked = false; Spot.Done = true; Result.Soul += (int)Math.Floor(Depth.Soul * (Spot.Kind == RoomKind.Boss ? .45 : Node.Hard ? .07 : .045) + .5); if (Hero.Breath && roomHits == 0) Heal(1); OnSound?.Invoke("open", 1); OnHero?.Invoke("free"); }
+                else { Locked = false; Spot.Done = true; Result.Soul += (int)Math.Floor(Depth.Soul * (Spot.Kind == RoomKind.Boss ? .45 : Node.Hard ? .07 : .045) + .5); if (Hero.Breath && roomHits == 0) Heal(1); if (Hero.Warm > 0 && rnd.Next() < Hero.Warm) Heal(1); OnSound?.Invoke("open", 1); OnHero?.Invoke("free"); }
             }
             if (Locked) { double k = Spot.Far(P.X, P.Z); if (k > .97) { P.X = Spot.X + (P.X - Spot.X) / k * .97; P.Z = Spot.Z + (P.Z - Spot.Z) / k * .97; } }
         }
@@ -133,7 +133,7 @@ namespace Pact
                 double a = P.X - Spot.X, b = (P.Z - Spot.Z) * 1.5, m = M.Hypot(a, b); if (m == 0) m = 1;
                 if (!Spot.Done && m < HubR + 45)
                 {
-                    Spot.Done = true; if (Spot.Kind == RoomKind.Rest) Heal(2); else { if (Spot.Kind == RoomKind.Memory) Result.Memory = 1; else Result.Altar = 1; OnLight?.Invoke(Tone.Demon, .9); OnSound?.Invoke("tell", 1); }
+                    Spot.Done = true; if (Spot.Kind == RoomKind.Event) { Face(-a, -b); Ask(Spot); } else if (Spot.Kind == RoomKind.Rest) Heal(2); else { if (Spot.Kind == RoomKind.Memory) Result.Memory = 1; else Result.Altar = 1; OnLight?.Invoke(Tone.Demon, .9); OnSound?.Invoke("tell", 1); }
                 }
                 if (m < HubR) { P.X = Spot.X + a / m * HubR; P.Z = Spot.Z + b / m * HubR / 1.5; }
             }
@@ -172,7 +172,7 @@ namespace Pact
         public void PressParry() => Act('p'); public void PressDodge() => Act('d');
         void Act(char k)
         {
-            if (over || Passing > 0) return; bool again = k == 'd' && P.Used > 0 && P.Used < Hero.Dash;
+            if (over || Event != null || Passing > 0) return; bool again = k == 'd' && P.Used > 0 && P.Used < Hero.Dash;
             if (k == 'd' && P.Used >= Hero.Dash || P.State != HeroState.Idle && !(again && P.State == HeroState.Dodge && P.T > 13) && !(P.State == HeroState.Dodge && k == 'p' && P.Window > 0 && P.T > 4) && !(P.State == HeroState.Command && P.T > 9)) { P.Queued = k; P.Buffer = 9; return; }
             P.Queued = '\0'; P.T = 0; P.Result = 0;
             if (k == 'p')
@@ -232,7 +232,7 @@ namespace Pact
         // ---------- 한 프레임 ----------
         public void Tick()
         {
-            if (over) return; if (Passing > 0) { Pass(); if (Passing < 27) return; }
+            if (over || Event != null) return; if (Passing > 0) { Pass(); if (Passing < 27) return; }
             Frame++; if (Freeze > 0) { Freeze--; return; }
             if (Slow > 0) { Slow--; TimeScale = Slow > 7 ? SlowTo : M.Mix(1, SlowTo, Slow / 7); } else TimeScale = 1; double dt = TimeScale; P.Flash *= .75; if (P.Window > 0) P.Window--;
             if (P.Cooldown > 0 && (P.Cooldown -= dt) <= 0) { P.Used = Math.Max(0, P.Used - 1); if (P.Used > 0) P.Cooldown += Hero.Cd; }

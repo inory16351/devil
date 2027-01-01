@@ -15,7 +15,7 @@ namespace Pact
         {
             dodgeCd -= dt; killCd -= dt; if (giant != null || !Foes.Any(f => f.Alive)) return; int v;
             if ((v = S.G[0]) > 0 && (timeT += dt) >= Rules.TimeEvery[v - 1] * 60) { timeT = 0; Fire(0, v, S, P.X, P.Z); }
-            if ((v = S.G[1]) > 0 && (luckT += dt) >= Rules.LuckEvery * 60) { luckT = 0; if (rnd.Next() < Rules.LuckChance[v - 1]) Fire(1, v, S, P.X, P.Z); }
+            if ((v = S.G[1]) > 0 && (luckT += dt) >= Rules.LuckEvery * 60) { luckT = 0; if (rnd.Next() < Math.Min(.85, Rules.LuckChance[v - 1] * S.Often)) Fire(1, v, S, P.X, P.Z); }
             if ((v = S.G[5]) > 0 && (calmT += dt) >= Rules.CalmEvery[v - 1] * 60) { calmT = 0; Fire(5, v, S, P.X, P.Z); }
         }
         void DodgeTrigger() { var S = Stat(); int v = S.G[3]; if (v > 0 && dodgeCd <= 0 && Foes.Any(f => f.Alive)) { dodgeCd = Rules.DodgeWait[v - 1] * 60; Fire(3, v, S, P.X0, P.Z0); } }

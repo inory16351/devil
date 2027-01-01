@@ -100,7 +100,7 @@ namespace Pact
             foreach (var q in o.Fields)
             {
                 ox = q.X; oz = q.Z; fa = q.A; fc = q.C; bool fight = q.Fight;
-                if (!fight) { string k = q.Kind == RoomKind.Rest ? "r0_6" : q.Kind == RoomKind.Memory ? "r3_5" : "altar"; Add(k, ox, oz, q.Kind == RoomKind.Rest ? 1.1 : q.Kind == RoomKind.Memory ? 1.5 : 1, 260, 1); for (int i = 0; i < 5; i++) { double a = Math.PI * (.1 + i * .4); Add("candle", ox + Math.Cos(a) * 250, oz + Math.Sin(a) * 150, .5, 90); } }
+                if (!fight) { string k = q.Kind == RoomKind.Rest ? "r0_6" : q.Kind == RoomKind.Memory ? "r3_5" : q.Kind == RoomKind.Event && q.Event >= 0 ? B.Deck[q.Event].p : "altar"; if (q.Kind == RoomKind.Event && k != "altar") Add(k, ox, oz, k == "candle" ? .9 : 1.3, 200, 1); else Add(k, ox, oz, q.Kind == RoomKind.Rest ? 1.1 : q.Kind == RoomKind.Memory ? 1.5 : 1, 260, 1); for (int i = 0; i < 5; i++) { double a = Math.PI * (.1 + i * .4); Add("candle", ox + Math.Cos(a) * 250, oz + Math.Sin(a) * 150, .5, 90); } }
                 foreach (int k in new[] { 2, 3, 5, 6 }) Fit(new[] { me(k) }, sz[k], 210, 6, 70, Back); if (fight) for (int i = 0; i < 5; i++) Fit(new[] { me(2), me(5), me(6), me(3) }, 1.05, 190, 4, 60, Back);
                 for (int i = 0; i < (fight ? 6 : 2); i++) Fit(new[] { "tree", "column", "fence", "grave1", "grave2" }, 1.35, 150, 4, 60, Back); for (int i = 0; i < 5; i++) Fit(new[] { me(4) }, .82, 150, 2, 46); for (int i = 0; i < 3; i++) Fit(new[] { "grave1", "grave2" }, .9, 120, 4, 50);
                 for (int i = 0; i < 5; i++) Fit(new[] { "candle" }, .47, 230, 64, 260, (x, z) => M.Hypot(x / fa, z / fc) > .6); for (int i = 0; i < 7; i++) Fit(new[] { "grass", "thistle" }, .52, 90, 4, 50);

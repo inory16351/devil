@@ -20,7 +20,10 @@ namespace Pact
 
         void NewField() { kills = 0; lull = 0; }
         void ResetDemon() { ResetTriggers(); foreach (var o in Pools) o.E.Hold = 0; Gauge = 0; kills = full = 0; lull = still = power = 0; Pile.Clear(); Bullets.Clear(); Pools.Clear(); Dolls.Clear(); later.Clear(); giant = null; Reaching = false; }
-        public DemonStat Stat() => Rules.Demon((int)Kind, Ranks, Branch, kills, lull / 60, Pile.Count, still / 60);
+        public DemonStat Stat()
+        {
+            var s = Rules.Demon((int)Kind, Ranks, Branch, kills, lull / 60, Pile.Count, still / 60); double k = Hero.Bold * (1 + Boost); s.Dmg *= k; s.D *= k; s.Pd *= k; s.Often *= Hero.Sly; s.P = Math.Min(.7, s.P * Hero.Sly); for (int i = 0; i < s.Parry.Length; i++) s.Parry[i] *= k; return s;
+        }
         void After(double t, Action run) => later.Add(new Later { T = t, Run = run });
         static double Dist(Foe a, Foe b) => M.Hypot(a.X - b.X, a.Z - b.Z);
         List<Foe> InRange(double x, double z, double r) => Foes.Where(f => f.Alive && M.Hypot(f.X - x, (f.Z - z) * 1.15) < r + 20).ToList();

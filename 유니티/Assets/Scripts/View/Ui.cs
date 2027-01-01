@@ -116,6 +116,7 @@ namespace Pact
             else if (k == RoomKind.Rest) { for (int i = 0; i < 14; i++) { float a = Mathf.Lerp(.5f, 5.78f, i / 14f), b = Mathf.Lerp(.5f, 5.78f, (i + 1) / 14f); Vector2 U(float t) => Q(Mathf.Cos(t) * 12, Mathf.Sin(t) * 12); Vector2 I(float t) { float e = Mathf.Abs(t - 3.14f) / 2.64f; return Q(Mathf.Cos(t) * 12 + (1 - e * e) * 8, Mathf.Sin(t) * 12 * (1 - .12f * (1 - e))); } Poly(c, U(a), U(b), I(b), I(a)); } }
             else if (k == RoomKind.Memory) { L(-7, -12, 5, -12, 3); L(5, -12, 9, -7, 3); L(9, -7, 9, 12, 3); L(9, 12, -7, 12, 3); L(-7, 12, -7, -12, 3); L(-3, -4, 5, -4, 2.4f); L(-3, 1, 5, 1, 2.4f); L(-3, 6, 3, 6, 2.4f); }
             else if (k == RoomKind.Altar) { Ring(o, 12 * s, 3 * s, c); for (int i = 0; i < 5; i++) { float a = i * 2.513f - 1.571f, b = a + 2.513f; L(Mathf.Cos(a) * 11, Mathf.Sin(a) * 11, Mathf.Cos(b) * 11, Mathf.Sin(b) * 11, 2.2f); } }
+            else if (k == RoomKind.Event) { L(0, 13, 0, 1); L(0, 1, -10, -11); L(0, 1, 10, -11); Poly(c, Q(-15, -7), Q(-13, -16), Q(-4, -13)); Poly(c, Q(15, -7), Q(13, -16), Q(4, -13)); } // 갈라지는 길
             else { Poly(c, Q(-14, 9), Q(-15, -9), Q(-7, -1), Q(-5, 9)); Poly(c, Q(-7, 9), Q(-7, -1), Q(0, -13), Q(7, -1), Q(7, 9)); Poly(c, Q(5, 9), Q(7, -1), Q(15, -9), Q(14, 9)); }
         }
         // 스테이지 하나의 필드와 길. 작은 지도와 큰 지도가 함께 쓴다

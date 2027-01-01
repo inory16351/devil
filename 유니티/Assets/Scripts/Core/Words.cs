@@ -13,9 +13,12 @@ namespace Pact
         public string Name(int node, int branch) => name[branch * Rules.NodeCount + node];
         public string Text(int node, int rank, int branch) => text[(branch * Rules.NodeCount + node) * Rules.Rank + Math.Max(1, rank) - 1];
     }
+    /// <summary>던전에서 마주치는 일. l은 성향 번호, c는 성공 확률(0이면 반드시 된다), e와 f는 성공과 실패의 결과, r과 x는 그때 나오는 글이다.</summary>
+    [Serializable] public sealed class EventPick { public string t, e, r, f, x; public int l; public double c; }
+    [Serializable] public sealed class EventDef { public string n, p, s; public EventPick[] o; }
     [Serializable] public sealed class Words
     {
-        public DemonWords[] demons; public string[] nodes, regions, rules, demonHint, heroHint, look, rest; public Topic[] skills, trains; public Pair[] sit, promise;
+        public DemonWords[] demons; public string[] nodes, regions, rules, demonHint, heroHint, look, rest; public Topic[] skills, trains; public Pair[] sit, promise, lean; public EventDef[] events;
         public static string Of(Pair[] a, string k) { foreach (var p in a) if (p.k == k) return p.t; return ""; }
     }
 }

@@ -23,14 +23,15 @@ namespace Pact
         static int Cap(int v) => Math.Max(0, Math.Min(100, v)); string Any(string[] a) => a[(int)(rnd() * a.Length)];
         List<T> Mix<T>(IEnumerable<T> a) => a.Select(v => (rnd(), v)).ToList().OrderBy(p => p.Item1).Select(p => p.v).ToList();
         /// <summary>남은 다시 돌리기 횟수.</summary>
-        public int Focus; public readonly List<string> Learned = new List<string>(); readonly HashSet<Answer> seen = new HashSet<Answer>();
+        public int Focus; public readonly int[] Lean = new int[4]; /// 이번 대화에서 쌓인 성향
+        public readonly List<string> Learned = new List<string>(); readonly HashSet<Answer> seen = new HashSet<Answer>();
         public static readonly string[] Stats = { "카리스마", "통찰", "담력", "평정심" };
         public int Level(string stat) => stat == "카리스마" ? hero.Charm : stat == "통찰" ? hero.Insight : stat == "담력" ? hero.Nerve : hero.Calm;
         /// <summary>관여하는 능력치의 평균이 성공 칸으로 바뀐다. 모두 4단계면 6칸이다.</summary>
         int Skill(Answer o) => (int)Math.Floor(o.st.Average(Level) * 1.5 + .5);
         /// <summary>성공 칸 수. 화면에는 보여 주지 않고, 플레이어는 관여하는 능력치 아이콘과 악마의 낌새로 짐작한다.</summary>
         public int Chance(Answer o) => Lim(8 + Skill(o) + will + (prep ? 3 : 0) + (kept ? 2 : 0) + (o.k == D.weak ? 2 : o.k == D.tough ? -2 : 0) - (o.k == "위협" ? 1 : 0) - grown
-            - (o.k == "기만" ? Su / 12 : Su / 25) + flow - (o.k == last ? 2 : 0) + (o.v == 2 ? 5 : o.v == 1 ? 1 : -6));
+            - (o.k == "기만" ? Su / 12 : Su / 25) + flow - (o.k == last ? 2 : 0) + Pact.Lean.Level(hero, Pact.Lean.Of(o.k)) / 2 + (HeroWeb.Bond(hero, 4) ? 1 : 0) + (o.v == 2 ? 5 : o.v == 1 ? 1 : -6));
         /// <summary>통찰로 읽었거나 전에 해 본 말이면 악마가 어떻게 받아들일지 미리 느낀다.</summary>
         public string Hint(Answer o) => !seen.Contains(o) ? "" : o.v == 2 ? "이 말에는 흔들릴 것 같다." : o.v == 1 ? "이 말은 흘려들을 것 같다." : "이 말을 하면 화를 낼 것 같다.";
         public int GrabCells => Er >= 100 ? 4 : Er >= 75 ? 3 : Er >= 50 ? 2 : 0;
@@ -58,7 +59,7 @@ namespace Pact
         public void Pick(int i)
         {
             if (State != TalkState.Ask) return; var o = Options[i]; Odd = false; if (o.k == "기만") { Lies.Add(o.t); if (!string.IsNullOrEmpty(o.cl)) { var p = o.cl.Split('='); if (Claims.TryGetValue(p[0], out var v)) Odd = v != p[1]; else Claims[p[0]] = p[1]; } }
-            Chosen = o; Wheel(Chance(o)); State = TalkState.Ready; last = o.k; if (!known.Contains(o.t)) known.Add(o.t); Learned.Add(o.t);
+            Chosen = o; Wheel(Chance(o)); State = TalkState.Ready; last = o.k; Lean[Pact.Lean.Of(o.k)]++; if (!known.Contains(o.t)) known.Add(o.t); Learned.Add(o.t);
             Log = Odd ? "전에 한 거짓말과 어긋난다. 의심이 두 배로 오른다." : o.v == 2 ? "악마가 말을 멈췄다." : o.v == 0 ? "악마의 눈빛이 변했다." : "악마가 가만히 듣고 있다."; Next = "인장 돌리기";
         }
         /// <summary>멈출 칸을 뽑는다. 화면이 다 돌린 뒤에 Land를 부른다.</summary>
@@ -72,7 +73,7 @@ namespace Pact
         public void Accept() { if (State == TalkState.Retry) Settle(landed); }
         void Settle(int r)
         {
-            bool ok = Win[r], hit = Grab[r], lie = Chosen.k == "기만"; flow = ok ? Math.Min(2, Math.Max(0, flow) + 1) : -1; if (Final) { LandFinal(r, ok, hit, lie); return; } int e0 = Er, s0 = Su, a = Chosen.v; bool end = Turn == 2; string m;
+            bool ok = Win[r], hit = Grab[r], lie = Chosen.k == "기만"; flow = ok ? Math.Min(2, Math.Max(0, flow) + 1) : -1; if (ok) Lean[Pact.Lean.Of(Chosen.k)]++; if (Final) { LandFinal(r, ok, hit, lie); return; } int e0 = Er, s0 = Su, a = Chosen.v; bool end = Turn == 2; string m;
             if (hit && GrabCells > 0) { Er = Cap(Er + 10); end = true; m = "잠식 칸에 걸렸다. 악마가 네 입으로 대답했다."; }
             else if (hit) { Er = Cap(Er + 5); if (lie) Su = Cap(Su + (Odd ? 20 : 10)); end = true; m = "대실패. 악마가 대화를 끊었다."; }
             else if (ok) { Won++; int x = r == 0 ? 2 : 1, v = (Chosen.k == "약속" ? Rules.CutPromise : lie ? Rules.CutDeceive : Rules.CutPersuade) * x; Cut += v; Gap -= v; if (lie) LieCut += v; if (!Own) Er = Cap(Er - Ease(x)); if (lie) Su = Cap(Su + (Odd ? 10 : 5)); if (Chosen.pm != "") Promise = Chosen.pm; m = (r == 0 ? "대성공. 효과가 두 배가 된다." : "성공.") + " 악마의 기세가 꺾였다."; }
