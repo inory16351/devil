@@ -21,8 +21,9 @@ namespace Pact
     {
         public int Id; public FoeKind Kind; public FoeState State; public double X, Y, Z, Vx, Vy, Vz, T, Hp, MaxHp, Len, Rot, Vr, Hop, Phase, Mv, Mx, Mz, Slow, Flash, HpShow, Sink, Squash, Vq, Turn = 1;
         public bool Elite, Locked, Done, HitMe, Back, Landed; public int M = 1, Shot; public double Ax, Az, Sx, Sz, Hx, Hz, Len0; public bool HasLine;
-        public int Nails; public List<FxEvent> NailFx = new List<FxEvent>(); public FxEvent Aura; public double Bleed, BleedDmg, Bitten; public bool Wax; public string By = "auto";
+        public int Nails; public List<FxEvent> NailFx = new List<FxEvent>(); public FxEvent Aura; public double Bleed, BleedDmg, Bitten, Fear, Nerve, Shaky, Wet, Dazzle, Bound, Confuse, Bump; public int Fix; public FxEvent Coil; public Decoy Lure; public bool Wax; public string By = "auto";
         public object Plan; public bool Planned; public bool Boss, NoParry; public int Pat, Turns, Beats; public double NextBeat, LastBeat, Gap; // 보스의 공격 순서
+        public bool Away => Fear > 0 || Confuse > 0 || Dazzle > 0; // 공격할 정신이 없다
         public bool Alive => State != FoeState.Dead && State != FoeState.Spawn;
     }
 
@@ -125,7 +126,7 @@ namespace Pact
             else if (Foes.Count == 0)
             {
                 if (Spot.Wave + 1 < Spot.Waves.Length) { if ((calm += dt) > 46) { calm = 0; Spot.Wave++; left = Spot.Waves[Spot.Wave]; spawnT = 0; OnSound?.Invoke("tell", 1); OnHero?.Invoke("wave"); } }
-                else { Locked = false; Spot.Done = true; Result.Soul += (int)Math.Floor(Depth.Soul * (Spot.Kind == RoomKind.Boss ? .45 : Node.Hard ? .07 : .045) + .5); if (Hero.Breath && roomHits == 0) Heal(1); if (Hero.Warm > 0 && rnd.Next() < Hero.Warm) Heal(1); OnSound?.Invoke("open", 1); OnHero?.Invoke("free"); }
+                else { Locked = false; Spot.Done = true; if (Kind == DemonKind.Fear && roomHits == 0) Result.Progress++; Result.Soul += (int)Math.Floor(Depth.Soul * (Spot.Kind == RoomKind.Boss ? .45 : Node.Hard ? .07 : .045) + .5); if (Hero.Breath && roomHits == 0) Heal(1); if (Hero.Warm > 0 && rnd.Next() < Hero.Warm) Heal(1); OnSound?.Invoke("open", 1); OnHero?.Invoke("free"); }
             }
             if (Locked) { double k = Spot.Far(P.X, P.Z); if (k > .97) { P.X = Spot.X + (P.X - Spot.X) / k * .97; P.Z = Spot.Z + (P.Z - Spot.Z) / k * .97; } }
         }
@@ -207,7 +208,7 @@ namespace Pact
         // 0 맞았다, 1 막거나 피했다, 2 닿지 않았다
         int Strike(Foe f, double x, double z, double r, Pending o)
         {
-            double d = P.State == HeroState.Dodge ? Math.Min(M.Hypot(P.X0 - x, P.Z0 - z), M.Hypot(P.X - x, P.Z - z)) : M.Hypot(P.X - x, P.Z - z); if (d > r) return 2;
+            if (luring != null) { Fooled(luring); return 1; } double d = P.State == HeroState.Dodge ? Math.Min(M.Hypot(P.X0 - x, P.Z0 - z), M.Hypot(P.X - x, P.Z - z)) : M.Hypot(P.X - x, P.Z - z); if (d > r) return 2;
             if (P.State == HeroState.Parry && P.T <= Hero.Guard && !f.NoParry) { Contact(f, o != null && o.HasP ? o.Px : x, o != null && o.HasP ? o.Pz : z, P.T <= Hero.Perfect, o != null && o.Shot); return 1; }
             if (P.State == HeroState.Command && P.T < 14 || P.State == HeroState.Hurt) return 1;
             if (P.State == HeroState.Dodge && P.T <= Hero.Safe) { if (P.T <= 9 && P.Result != 3) Just(f); return 1; }
@@ -233,7 +234,7 @@ namespace Pact
         }
         void Just(Foe f)
         {
-            Justs++; P.Result = 3; Slow = 40; SlowTo = .18; OnZoom?.Invoke(.11, P.X, P.Z); P.Window = 80; P.WindowFoe = f; OnSound?.Invoke("just", 1); Stop(4); Gauge = Hero.Opening ? 1 : Math.Min(1, Gauge + .35);
+            Justs++; Applaud(); P.Result = 3; Slow = 40; SlowTo = .18; OnZoom?.Invoke(.11, P.X, P.Z); P.Window = 80; P.WindowFoe = f; OnSound?.Invoke("just", 1); Stop(4); Gauge = Hero.Opening ? 1 : Math.Min(1, Gauge + .35);
             if (Hero.Still) foreach (var o in Foes) o.Slow = Math.Max(o.Slow, 120); JustNodes(f); Fx("dash", P.X0 + P.Dx * 70, 58, P.Z0 + P.Dz * 60, 46, life: 46, tone: Tone.Dodge, dx: P.Dx, dz: P.Dz); Fx("ring", P.X0, 1, P.Z0, 52, life: 46, ground: true, tone: Tone.Dodge); OnLight?.Invoke(Tone.Dodge, .8); OnHero?.Invoke("just");
         }
         void HurtHero(Foe f, double x, double z)

@@ -19,10 +19,10 @@ namespace Pact
         int kills, full; double lull, still, power, parryMul = 1, reachT, reachHit = 13; Foe reachFoe; bool reached; int reachM = 1;
 
         void NewField() { kills = 0; lull = 0; }
-        void ResetDemon() { ResetTriggers(); foreach (var o in Pools) o.E.Hold = 0; Gauge = 0; kills = full = 0; lull = still = power = 0; Pile.Clear(); Bullets.Clear(); Pools.Clear(); Dolls.Clear(); later.Clear(); giant = null; Reaching = false; }
+        void ResetDemon() { ResetTriggers(); foreach (var o in Pools) o.E.Hold = 0; Gauge = 0; kills = full = 0; lull = still = power = 0; Pile.Clear(); Bullets.Clear(); Pools.Clear(); Dolls.Clear(); Decoys.Clear(); later.Clear(); giant = null; Reaching = false; }
         public DemonStat Stat()
         {
-            var s = Rules.Demon((int)Kind, Ranks, Branch, kills, lull / 60, Pile.Count, still / 60); double k = Hero.Bold * (1 + Boost); s.Dmg *= k; s.D *= k; s.Pd *= k; s.Often *= Hero.Sly; s.P = Math.Min(.7, s.P * Hero.Sly); for (int i = 0; i < s.Parry.Length; i++) s.Parry[i] *= k; return s;
+            var s = Rules.Demon((int)Kind, Ranks, Branch, kills, lull / 60, Pile.Count, still / 60, Streak, P.Max - P.Hp); double k = Hero.Bold * (1 + Boost); s.Dmg *= k; s.D *= k; s.Pd *= k; s.Often *= Hero.Sly; s.P = Math.Min(.7, s.P * Hero.Sly); for (int i = 0; i < s.Parry.Length; i++) s.Parry[i] *= k; return s;
         }
         void After(double t, Action run) => later.Add(new Later { T = t, Run = run });
         static double Dist(Foe a, Foe b) => M.Hypot(a.X - b.X, a.Z - b.Z);
@@ -33,7 +33,7 @@ namespace Pact
 
         void Hurt(Foe f, double d, string by = "auto")
         {
-            if (!Here(f)) return; if (by == "parry") d *= parryMul; if (Kind == DemonKind.Grudge) d *= 1 + .08 * Stat().F[0] * f.Nails; f.By = by; Dealt += Math.Min(d, Math.Max(0, f.Hp)); f.Hp -= d; f.HpShow = 90; f.Flash = .9; f.Vq = -.10; bool end = f.Hp <= .01 && f.State != FoeState.Grab; if (end) Kill(f); OnHit?.Invoke(f, Math.Min(2, d / Math.Max(1, Stat().Dmg) * .6), by, end);
+            if (!Here(f)) return; if (by == "parry") d *= parryMul; if (Kind == DemonKind.Grudge) d *= 1 + .08 * Stat().F[0] * f.Nails; if (Newer) d = Weight(f, d, by); f.By = by; Dealt += Math.Min(d, Math.Max(0, f.Hp)); f.Hp -= d; f.HpShow = 90; f.Flash = .9; f.Vq = -.10; bool end = f.Hp <= .01 && f.State != FoeState.Grab; if (Newer) Share(f, d); if (end) Kill(f); OnHit?.Invoke(f, Math.Min(2, d / Math.Max(1, Stat().Dmg) * .6), by, end);
         }
         void Kill(Foe f) { if (f.State == FoeState.Dead) return; Result.Kills++; if (f.Aura != null) f.Aura.Hold = 0; KillNodes(f); f.State = FoeState.Dead; f.T = 0; f.Vq = -.12; OnSound?.Invoke("kill", 1); if (f.By == "parry") Surge(f.X, f.Z, P.X, P.Z, 16); }
         void Burst(double x, double z, double r, double d, string n, string by = "proc", double size = 0, double y = 50, double life = 30)
@@ -61,21 +61,21 @@ namespace Pact
         bool Counts(Foe f) => Kind == DemonKind.Hunger ? f.By == "parry" : Kind == DemonKind.Sloth ? Pools.Any(o => M.Hypot(f.X - o.X, (f.Z - o.Z) * 1.15) < o.R + 20) : Kind == DemonKind.Grudge && f.HitMe;
         void KillNodes(Foe f)
         {
-            kills++; lull = 0; KillTrigger(f); if (Counts(f)) Result.Progress++; var S = Stat(); int n = f.Nails;
+            kills++; lull = 0; KillTrigger(f); if (Counts(f)) Result.Progress++; var S = Stat(); int n = f.Nails; if (Newer) KillMore(f, S);
             if (Kind == DemonKind.Hunger && S.F[4] > 0) Gauge = Math.Min(1, Gauge + .25 * S.F[4]); if (Kind == DemonKind.Hunger && S.F[5] > 0 && f.Bitten > 0) After(8, () => Burst(f.X, f.Z, 130 * S.Area, S.Dmg * S.F[5], "ribs", size: 36 * S.Area, life: 36));
             foreach (var e in f.NailFx) e.Hold = 0; f.NailFx.Clear(); f.Nails = 0; if (S.Curse > 0 && n > 0) { Form("curse", f.X, 1, f.Z, 34 * S.Area, 40, ground: true); foreach (var o in Others(f).Take(S.Curse)) After(8, () => Nail(o, S, n, 0)); }
         }
-        void HurtNodes(Foe f) { calmT = 0; var S = Stat(); if (S.Revenge > 0 && Here(f)) After(10, () => { if (Here(f)) Form("stab", f.X, 66, f.Z - 10, 34, 32, flip: f.X < P.X ? -1 : 1); Nail(f, S, S.Revenge, S.Pd, "proc"); }); }
+        void HurtNodes(Foe f) { calmT = 0; var S = Stat(); HurtMore(S); if (S.Revenge > 0 && Here(f)) After(10, () => { if (Here(f)) Form("stab", f.X, 66, f.Z - 10, 34, 32, flip: f.X < P.X ? -1 : 1); Nail(f, S, S.Revenge, S.Pd, "proc"); }); }
         void ParryNodes(Foe f, bool perfect)
         {
-            var S = Stat(); if (Kind == DemonKind.Grudge && S.F[5] > 0) After(16, () => Nail(f, S, S.F[5], 0));
+            var S = Stat(); Applaud(); if (Kind == DemonKind.Vanity && S.F[4] > 0) Gauge = Math.Min(1, Gauge + .25 * S.F[4]); if (Kind == DemonKind.Grudge && S.F[5] > 0) After(16, () => Nail(f, S, S.F[5], 0));
             if (Kind == DemonKind.Lonely && perfect) for (int i = 0; i < S.F[5]; i++) Dolls.Add(new Doll { X = P.X, Z = P.Z, F = f, T = -20 - i * 6, S = S, Phase = i * 2 });
         }
-        void WindNodes(Foe f) { var S = Stat(); if (Kind == DemonKind.Grudge && rnd.Next() < S.P) Nail(f, S, 1, S.Pd, "proc"); }
+        void WindNodes(Foe f) { var S = Stat(); if (f.Shaky > 0) { f.T -= f.Shaky; f.Shaky = 0; } if (Kind == DemonKind.Deceit) Tempt(f); if (Kind == DemonKind.Grudge && rnd.Next() < S.P) Nail(f, S, 1, S.Pd, "proc"); }
         void JustNodes(Foe f)
         {
             var S = Stat(); int v = S.F[8]; double x = P.X0, z = P.Z0;
-            if (v > 0 && f != null) switch (Kind)
+            if (Newer) { if (v > 0 && f != null) JustMore(f, S, v, x, z); return; } if (v > 0 && f != null) switch (Kind)
             {
                 case DemonKind.Hunger: Burst(x, z, S.R * 1.1, 1.2 * S.Dmg * (v > 2 ? 2 : v > 1 ? 1.4 : 1), "maw", "auto", S.R * .33, 12); break;
                 case DemonKind.Greed: for (int i = 0; i < 2 * v; i++) Pile.Add(new Coin { X = x + rnd.Range(-60, 60), Z = z + rnd.Range(-40, 40) }); break;
@@ -90,6 +90,7 @@ namespace Pact
         void Power(DemonStat S, int v, List<Foe> L)
         {
             { var t = Kind == DemonKind.Hunger ? L.OrderBy(o => o.Hp).First() : L.OrderBy(o => M.Hypot(o.X - P.X, o.Z - P.Z)).ElementAt(L.Count >> 1); Shade(t, t.X < P.X ? -1 : 1, .52 + .05 * v); }
+            if (Newer) { PowerMore(S, v, L); return; }
             switch (Kind)
             {
                 case DemonKind.Hunger:
@@ -103,7 +104,11 @@ namespace Pact
                 default: { var f = L.OrderBy(o => M.Hypot(o.X - P.X, o.Z - P.Z)).ElementAt(L.Count >> 1); Pull(f, S.R * 1.7, S.Pd * (v > 2 ? 2 : 1), true); break; }
             }
         }
-        void Puddle(double x, double z, double r, DemonStat S) => Pools.Add(new Pool { X = x, Z = z, R = r, S = S, E = Fx("pool", x, 1, z, r / 2.7, life: 44, hold: 14, ground: true) });
+        void Puddle(double x, double z, double r, DemonStat S)
+        {
+            bool sad = Kind == DemonKind.Sorrow; if (sad && S.B > 0) foreach (var o in Pools.Where(o => !o.Done && M.Hypot(o.X - x, o.Z - z) > 60).OrderBy(o => M.Hypot(o.X - x, o.Z - z)).Take(S.B).Where(o => M.Hypot(o.X - x, o.Z - z) < 620)) Roll(o.X, o.Z, x, z, S.Dmg);
+            while (Pools.Count > 7) { Pools[0].E.Hold = 0; Pools.RemoveAt(0); } Pools.Add(new Pool { X = x, Z = z, R = r, S = S, E = Fx(sad ? "puddle" : "pool", x, 1, z, r / 2.7, life: 44, hold: 14, ground: true) });
+        }
         void Nail(Foe f, DemonStat S, int n, double d, string by = "auto")
         {
             if (!Here(f)) return;
@@ -126,6 +131,7 @@ namespace Pact
         // ---------- 평소 공격 ----------
         void Auto(Foe f, DemonStat S)
         {
+            if (Newer) { AutoMore(f, S); return; }
             switch (Kind)
             {
                 case DemonKind.Hunger:
@@ -160,7 +166,7 @@ namespace Pact
                 if (reachT >= reachHit && !reached) { reached = true; if (Here(reachFoe) && reachFoe.State != FoeState.Grab) Auto(reachFoe, S); } if (reachT > 34) Reaching = false;
             }
             foreach (var f in Foes.ToArray()) { if (f.Bitten > 0) f.Bitten -= dt; if (f.Bleed > 0 && f.Alive) { f.Bleed -= dt; double h = f.BleedDmg * dt / 60; f.Hp -= h; Dealt += h; f.HpShow = Math.Max(f.HpShow, 20); if (f.Hp <= 0 && f.State != FoeState.Grab) Kill(f); } }
-            TickBullets(dt); TickPools(dt); TickDolls(dt);
+            TickBullets(dt); TickPools(dt); TickDolls(dt); if (Newer) TickStates(S, dt);
         }
         void TickBullets(double dt)
         {
@@ -179,7 +185,8 @@ namespace Pact
         {
             foreach (var o in Pools.ToArray())
             {
-                double t0 = o.T; o.T += dt; if (o.T > o.L) { o.E.Hold = 0; o.Done = true; if (o.S.F[3] > 0) Burst(o.X, o.Z, o.R, o.S.Dmg * o.S.F[3], "heavy", size: o.R * .34, y: 2, life: 40); continue; }
+                double t0 = o.T; o.T += dt; if (o.T > o.L) { o.E.Hold = 0; o.Done = true; if (Kind == DemonKind.Sloth && o.S.F[3] > 0) Burst(o.X, o.Z, o.R, o.S.Dmg * o.S.F[3], "heavy", size: o.R * .34, y: 2, life: 40); continue; }
+                if (Kind == DemonKind.Sorrow) { SoakPool(o, t0, dt); continue; }
                 foreach (var f in InRange(o.X, o.Z, o.R)) { SlowDown(f, o.S.F[0] > 0 ? 120 * o.S.F[0] : 4); double h = o.S.D * o.S.Dot * .8 * dt / 60; f.Hp -= h; Dealt += h; f.HpShow = Math.Max(f.HpShow, 20); if (f.Hp <= 0 && f.State != FoeState.Grab) Kill(f); if (Math.Floor(o.T / 60) != Math.Floor(t0 / 60) && rnd.Next() < o.S.P) Harden(f, o.S); }
             }
             Pools.RemoveAll(o => o.Done);
@@ -215,7 +222,7 @@ namespace Pact
         }
         void Signature(int p, double x, double z, int m, double s)
         {
-            int back = p == 1 ? -m : m; pri = 2;
+            int back = p == 1 ? -m : m; pri = 2; if (Newer) { SignatureMore(p, x, z, back, s); pri = 1; return; }
             switch (Kind)
             {
                 case DemonKind.Hunger: if (p == 0) Fx("bite", x, 86, z - 10, 44 * s, life: 30, flip: back); else if (p == 1) Fx("tongue", x, 84, z - 10, 50 * s, life: 30, flip: back); else Fx("maw", x, 14, z + 4, 62 * s, life: 40); break;
@@ -228,6 +235,7 @@ namespace Pact
         }
         void Finisher(Foe f, DemonStat S, double x, double z)
         {
+            if (Newer) { FinishMore(f, S, x, z); return; }
             switch (Kind)
             {
                 case DemonKind.Greed: { int n = Pile.Count; Pile.Clear(); Hurt(f, n * .25 * S.Dmg, "parry"); break; }

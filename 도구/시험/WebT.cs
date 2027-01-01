@@ -2,7 +2,7 @@ using System; using System.Linq; using System.Collections.Generic; using Pact;
 static class WebT { public static void Run(Words W){ var r=new Random(3); int bad=0; void Bad(string s){ if(bad++<20)Console.WriteLine("문제 "+s); }
  var sum=new int[12]; foreach(var n in HeroWeb.All)foreach(int s in n.Stats)sum[s]++; for(int s=0;s<12;s++)if(sum[s]!=HeroWeb.Top(s))Bad($"합 {s} {sum[s]}≠{HeroWeb.Top(s)}");
  foreach(var A in new[]{HeroWeb.All,DemonWeb.All})for(int i=0;i<A.Length;i++)foreach(int j in A[i].To)if(!A[j].To.Contains(i))Bad("한쪽 실");
- double soul=0,echo=0,half=0,steps=0,dsoul=0; for(int t=0;t<400;t++){ int lean=t%6; var g=new SaveData{Soul=1000000,Progress=9999,ContractDays=999,Demon=t%5}; for(int i=0;i<4;i++)g.Hero.Lean[i]=new[]{0,4,10,18,28,40}[lean]; var h=new Hub(W,g,()=>r.NextDouble());
+ double soul=0,echo=0,half=0,steps=0,dsoul=0; for(int t=0;t<400;t++){ int lean=t%6; var g=new SaveData{Soul=1000000,Progress=9999,ContractDays=999,Demon=t%10}; for(int i=0;i<4;i++)g.Hero.Lean[i]=new[]{0,4,10,18,28,40}[lean]; var h=new Hub(W,g,()=>r.NextDouble());
   for(;;){ var c=Enumerable.Range(0,HeroWeb.N).Where(h.CanWeave).ToList(); if(c.Count==0)break; int i=c[r.Next(c.Count)]; h.Weave(i); steps++; if(h.Echo>=0)echo++; if(HeroWeb.All[i].Knot&&!HeroWeb.Full(g.Hero,i))half++; if(steps>1e6){Bad("끝없음");break;}
    var q=new int[12]; for(int k=0;k<HeroWeb.N;k++)for(int z=0;z<g.Hero.Web[k];z++)q[HeroWeb.All[k].Stats[z]]++; for(int s=0;s<12;s++)if(q[s]!=HeroWeb.Stat(g.Hero,s))Bad("능력치 어긋남"); Rules.Hero(g.Hero); }
   for(int k=0;k<HeroWeb.N;k++)if(!HeroWeb.All[k].Free&&!HeroWeb.Full(g.Hero,k))Bad("닿지 않는 마디 "+k); soul+=1000000-g.Soul; int s0=g.Soul;

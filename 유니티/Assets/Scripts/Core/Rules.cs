@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Pact
 {
-    public enum DemonKind { Hunger, Greed, Sloth, Grudge, Lonely }
+    public enum DemonKind { Hunger, Greed, Sloth, Grudge, Lonely, Fear, Vanity, Sorrow, Envy, Deceit }
 
     public sealed class DemonDef
     {
@@ -14,7 +14,8 @@ namespace Pact
     /// <summary>지금 연 노드와 전투 상황으로 계산한 악마의 세기.</summary>
     public sealed class DemonStat
     {
-        public int[] F, G; public int Tier; public bool Both;
+        public int[] F, G; public int Tier, A, B; /// A와 B는 새 악마 다섯의 두 갈래가 열린 정도(0~2)다
+        public bool Both;
         public double Often = 1, Dmg, Area, T, Dot, Big, D, R, P, Pd; public int Num, Calls, Gamble, Revenge, Curse; public double Every; public double[] Parry; public bool Show;
     }
 
@@ -50,6 +51,11 @@ namespace Pact
             new DemonDef { Name = "게으름", Interval = 4.0, Damage = 1, Range = 120, ProcChance = .15, ProcDamage = 2, Every = new[] { 16, 14, 12 } },
             new DemonDef { Name = "원한", Interval = 1.9, Damage = 1.2, Range = 80, ProcChance = .25, ProcDamage = 1.2, Every = new[] { 12, 10, 8 } },
             new DemonDef { Name = "외로움", Interval = 3.2, Damage = .7, Range = 210, ProcChance = .12, ProcDamage = 1.1, Every = new[] { 16, 14, 12 } },
+            new DemonDef { Name = "공포", Interval = 2.7, Damage = 1.7, Range = 100, ProcChance = .15, ProcDamage = 1.4, Every = new[] { 14, 12, 10 } },
+            new DemonDef { Name = "허영", Interval = 2.5, Damage = .9, Range = 85, Count = 2, ProcChance = .10, ProcDamage = 1.5, Every = new[] { 12, 10, 8 } },
+            new DemonDef { Name = "슬픔", Interval = 3.6, Damage = 1.2, Range = 110, ProcChance = .15, ProcDamage = 1.8, Every = new[] { 16, 14, 12 } },
+            new DemonDef { Name = "질투", Interval = 2.3, Damage = 1.5, Range = 80, ProcChance = .14, ProcDamage = 1.6, Every = new[] { 14, 12, 10 } },
+            new DemonDef { Name = "거짓", Interval = 3.4, Damage = 1.7, Range = 110, ProcChance = .20, ProcDamage = 1, Every = new[] { 16, 14, 12 } },
         };
         // 노드 칸이 올려 주는 능력: 0 공격력, 1 범위, 2 속도. 핵심 노드는 Core에 번호가 있다
         static readonly int[] Kind = { 0, 1, -1, 0, 2, 1, -1, 0, 2, -1 };
@@ -60,7 +66,7 @@ namespace Pact
         public static readonly double[] TimeEvery = { 7, 5 }, LuckChance = { .35, .5 }, DodgeWait = { 3, 2 }, CalmEvery = { 8, 6 }; public const double LuckEvery = 3;
         public static int FxLevel(int rank, int slot) => slot > 6 ? rank : rank >= 3 ? 2 : rank > 0 ? 1 : 0;
 
-        public static DemonStat Demon(int i, int[] ranks, int branch, int kills = 0, double lull = 0, int coins = 0, double still = 0)
+        public static DemonStat Demon(int i, int[] ranks, int branch, int kills = 0, double lull = 0, int coins = 0, double still = 0, int streak = 0, int lost = 0)
         {
             var def = Demons[i]; var up = new[] { 1.0, 1.0, 1.0 }; int top = 0; var f = new int[NodeCount];
             for (int k = 0; k < NodeCount; k++)
@@ -80,10 +86,12 @@ namespace Pact
             if ((q = Is(2, 1)) > 0) dot = 1 + q;
             if ((q = Is(4, 0)) > 0) num += q;
             if ((q = Is(4, 1)) > 0) { big = 1 + .35 * q; dmg *= 1 + .8 * q; }
-            if (i == 1) num += core + f[3];
+            if ((q = Is(6, 0)) > 0) dmg *= 1 + .04 * q * Math.Min(10, streak);
+            if ((q = Is(7, 0)) > 0) dmg *= 1 + .12 * q * Math.Min(5, lost);
+            if (i == 1) num += core + f[3]; if (i == 6 || i == 9) num += f[3];
             return new DemonStat
             {
-                F = f, G = Enumerable.Range(0, NodeCount).Select(k => Core[k] > 0 || k > 6 || k >= ranks.Length ? 0 : Math.Max(0, ranks[k] - 1)).ToArray(), Tier = core, Both = both, Dmg = dmg, Area = area, T = T, Num = num, Dot = dot, Big = big, D = def.Damage * dmg, R = def.Range * area,
+                F = f, G = Enumerable.Range(0, NodeCount).Select(k => Core[k] > 0 || k > 6 || k >= ranks.Length ? 0 : Math.Max(0, ranks[k] - 1)).ToArray(), Tier = core, A = Is(i, 0), B = Is(i, 1), Both = both, Dmg = dmg, Area = area, T = T, Num = num, Dot = dot, Big = big, D = def.Damage * dmg, R = def.Range * area,
                 Often = often, P = Math.Min(.6, def.ProcChance * often * new[] { 1, 1.7, 2.5 }[core]), Pd = def.ProcDamage * dmg, Every = f[7] > 0 ? def.Every[f[7] - 1] : 0,
                 Calls = both ? 2 : 3, Gamble = Is(1, 1), Revenge = 2 * Is(3, 0), Curse = Is(3, 1), Parry = new[] { 0, 1.6, 3.2, 4, 5 }.Select(v => v * dmg).ToArray(), Show = core > 1
             };
@@ -125,7 +133,7 @@ namespace Pact
 
         // ---------- 정신력과 잠식 ----------
         // 정신력은 화면에 숫자로 드러내지 않는 내부 능력치다. 플레이어에게는 문장으로만 암시한다
-        static readonly int[] DemonBase = { 8, 9, 8, 10, 10 }, NodeMind = { 3, 3, 7, 3, 4, 3, 9, 5, 4, 12 };
+        static readonly int[] DemonBase = { 8, 9, 8, 10, 10, 12, 13, 11, 13, 14 }, NodeMind = { 3, 3, 7, 3, 4, 3, 9, 5, 4, 12 };
         public const int CutPersuade = 3, CutPromise = 3, CutDeceive = 5, LoseCorruption = 3, ForcedLoseCorruption = 6, LoseGain = 2, RecoverPerDay = 1, MaxPerDay = 25;
         public static int DemonMind(DemonKind d, int[] ranks, int cut = 0)
         {

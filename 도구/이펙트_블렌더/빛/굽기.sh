@@ -6,6 +6,7 @@ cd "$(dirname "$0")"; declare -A F; add(){ for n in $2; do F[$n]=$1; done; }
 add fx_P "clash dash claw"; add fx_A "bite maw tongue ribs hit"; add fx_B "coins rain wheel wing flow"; add fx_C "heavy harden pool hand wick"
 add fx_D "stab spikes nail hammer maiden"; add fx_E "noose strings hug seam curse lull"; add fx_F "crown split ring burst dust"
 add fx_G "eslam ebite eink ebolt"; add fx_H "edash ethrust ecut eblade"; add fx_I "ewave esand eblink eshot ehurt"
+add fx_J "grasp rake scream stalk gloom"; add fx_K "beam mirror prism shine facet"; add fx_L "tear puddle geyser wave weep"; add fx_M "vine coil rose thorns gaze"; add fx_N "mask decoy feint parade tails"
 O=${OUT:-/tmp/빛}; Z=${SIZE:-384}; J=${JOBS:-3}; P=${PY:-python3}; N=("$@"); [ ${#N[@]} = 0 ] && N=("${!F[@]}"); mkdir -p "$O"
 for n in "${N[@]}"; do f=${F[$n]}.py; [ -f "$f" ] || { echo "$n 건너뜀: $f 없음"; continue; }
   while [ "$(jobs -rp | wc -l)" -ge "$J" ]; do wait -n; done

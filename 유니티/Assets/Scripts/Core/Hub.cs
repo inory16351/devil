@@ -92,13 +92,13 @@ namespace Pact
         /// <summary>던전에서 돌아온다. 새 단계와 새 지역은 이겼을 때만 열린다.</summary>
         public Homecoming Return(RunResult d)
         {
-            int i = G.DiveRegion, st = G.DiveStage, e0 = G.Er; G.Er = Cap(G.Er + d.Er); if (d.Su != 0) Doubt(d.Su); G.Potion = Math.Min(3, G.Potion + d.Found); string deep = Sink(d.Lean); var o0 = (int[])G.Opened.Clone(); bool ok = d.Won; G.DiveRegion = -1; G.Soul += d.Soul; G.Potion = Math.Max(0, G.Potion - d.Potions); G.Progress = G.Demon == (int)DemonKind.Greed ? Math.Max(G.Progress, G.Soul) : G.Progress + d.Progress;
+            int i = G.DiveRegion, st = G.DiveStage, e0 = G.Er; G.Er = Cap(G.Er + d.Er); if (d.Su != 0) Doubt(d.Su); G.Potion = Math.Min(3, G.Potion + d.Found); string deep = Sink(d.Lean); var o0 = (int[])G.Opened.Clone(); bool ok = d.Won; G.DiveRegion = -1; G.Soul += d.Soul; G.Potion = Math.Max(0, G.Potion - d.Potions); G.Progress = G.Demon == (int)DemonKind.Greed ? Math.Max(G.Progress, G.Soul) : G.Demon == (int)DemonKind.Vanity ? Math.Max(G.Progress, d.Progress) : G.Progress + d.Progress;
             if (ok) { if (st == G.Opened[i] && st < Rules.Stages) G.Opened[i]++; if (st >= 2 && i < 3 && G.Opened[i + 1] == 0) G.Opened[i + 1] = 1; G.Pick[i] = G.Opened[i]; }
             Doubt(ok ? d.Hits > 8 ? 0 : -5 : 5); bool mem = d.Memory > 0 && ok && G.Memory < 12; if (mem) { G.Memory++; G.NewMemory = true; } G.HasRun = true; G.RunOk = ok; G.RunHits = d.Hits; string pl = "";
             if (RunPromise.Contains(G.Promise)) { var k = G.Promise; pl = Settle(k == "귀환" ? ok : k == "무사" ? ok && d.Hits <= 5 : k == "사냥" ? d.Kills >= 40 : d.Soul >= 100); }
             var opened = string.Join(", ", Enumerable.Range(0, 4).Where(k => G.Opened[k] != o0[k]).Select(k => $"{W.regions[k]} {G.Opened[k]}단계")); var h = new Homecoming { Won = ok, Message = Pass() };
             h.Rows.Add(new[] { "잠식", $"{e0}% → {G.Er}%" }); h.Rows.Add(new[] { "영혼 조각", "+" + d.Soul }); h.Rows.Add(new[] { "처치한 적", d.Kills + "마리" }); h.Rows.Add(new[] { "맞은 횟수", d.Hits + "번" }); h.Rows.Add(new[] { "기억 조각", mem ? "새로 찾았다" : "없음" }); h.Rows.Add(new[] { "새로 열린 곳", opened == "" ? "없음" : opened }); if (deep != "") h.Rows.Add(new[] { "성향", deep }); if (pl != "") h.Rows.Add(new[] { "약속", pl.Split('.')[0] });
-            if (ok && d.Altar > 0) h.Altar = Enumerable.Range(0, 5).Where(k => k != G.Demon).ElementAt(G.Day % 4); return h;
+            if (ok && d.Altar > 0) h.Altar = Enumerable.Range(0, W.demons.Length).Where(k => k != G.Demon).ElementAt(G.Day * 4 % (W.demons.Length - 1)); return h;
         }
 
         // ---------- 새 악마 ----------

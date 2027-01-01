@@ -91,7 +91,7 @@ namespace Pact
             var p = Ui.Paper(root, 60, 188, 1160, 450);
             if (tab == "조각") for (int j = 0; j < 4; j++) { float x = 40 + j * 274; Ui.Text(p, W.regions[j] + "의 신", x, 34, 250, 18, Ui.Ink, true); for (int k = 0; k < 3; k++) { bool on = j * 3 + k < G.Memory; float y = 68 + k * 112; Ui.Fill(p, x, y, 256, 100, on ? Art.Hex("#8b7758") : Art.Hex("#c9b48d")); Ui.Fill(p, x + 2, y + 2, 252, 96, Art.Hex(on ? "#f3e2c0" : "#e6d1a8")); Ui.Text(p, on ? "무덤 앞에 램프를 켠 사람은 누구였을까." : "아직 찾지 못했다", x + 14, y + 12, 228, 15, on ? Ui.Ink : Ui.Brown); } }
             else if (tab == "거짓말") { var c = new Column(p, 44, 36, 1070); if (G.Lies.Count == 0) c.Add("아직 한 거짓말이 없다. 악마를 속이면 여기에 적힌다. 앞서 한 말과 어긋나면 의심이 두 배로 오른다."); foreach (var l in G.Lies.Skip(Math.Max(0, G.Lies.Count - 6))) { var q = l.Split('|'); c.Small($"{q[0]}일째 · {q[1]}", 1); c.Add(q[2], 17, null, false, 5); c.Rule(6); } }
-            else for (int k = 0; k < 5; k++) { bool on = k == G.Demon; float x = 150 + k * 215; Ui.Stand(p, $"demon_{k}_{(on ? Hub.Evolution : 0)}", x, 270, 190, 220, on ? Color.white : new Color(.1f, .07f, .06f, .55f)); Ui.Text(p, on ? W.demons[k].n : "만나지 못했다", x - 100, 286, 200, 18, Ui.Ink, true, TextAnchor.UpperCenter); if (on) Ui.Text(p, W.demons[k].hint, x - 95, 316, 190, 15, Ui.Ink, false, TextAnchor.UpperCenter); }
+            else for (int k = 0; k < W.demons.Length; k++) { bool on = k == G.Demon; float x = 150 + k % 5 * 215, y = k / 5 * 214; Ui.Stand(p, $"demon_{k}_{(on ? Hub.Evolution : 0)}", x, y + 178, 160, 150, on ? Color.white : new Color(.1f, .07f, .06f, .55f)); Ui.Text(p, on ? W.demons[k].n : "만나지 못했다", x - 100, y + 186, 200, 18, Ui.Ink, true, TextAnchor.UpperCenter); if (on) Ui.Text(p, W.demons[k].hint, x - 104, y + 210, 208, 13, Ui.Ink, false, TextAnchor.UpperCenter); }
         }
         void Bed()
         {
@@ -121,7 +121,7 @@ namespace Pact
         }
         void NewDemon()
         {
-            var N = W.demons[newDemon]; bool dungeon = G.Captive < 0, full = Hub.AllCores; Backdrop("bg_altar", Black(.64f)); Bar(); var c = new Column(root, 60, 92, 330, true); c.Head(N.n + "의 악마", 34, 6); c.Add(N.hint, 18, Ui.Dim); Ui.Stand(root, $"demon_{newDemon}_0", 220, 630, 310, 420); string and = "허기" == N.n ? "와" : "과";
+            var N = W.demons[newDemon]; bool dungeon = G.Captive < 0, full = Hub.AllCores; Backdrop("bg_altar", Black(.64f)); Bar(); var c = new Column(root, 60, 92, 330, true); c.Head(N.n + "의 악마", 34, 6); c.Add(N.hint, 18, Ui.Dim); Ui.Stand(root, $"demon_{newDemon}_0", 220, 630, 310, 420); string and = "허기 공포 질투".Contains(N.n) ? "와" : "과";
             for (int i = 0; i < 3; i++)
             {
                 int k = i; var p = Ui.Paper(root, 420 + i * 270, 150, 256, 440); var q = new Column(p, 32, 34, 192); q.Head(new[] { "지금 악마를 바친다", "새 악마를 바친다", "봉인한다" }[i], 20); q.Add(i == 0 ? $"{N.n}{and} 새로 계약한다. {D.n}의 스킬 하나가 유산으로 남는다." : i == 1 ? full ? "더 열 핵심 노드가 없다." : $"{D.n}의 핵심 노드 하나를 조건 없이 연다." : dungeon ? "은신처로 데려간다. 다음 던전에서 돌아오기 전까지 정해야 한다." : "이미 봉인해 두었다. 다음 던전에서 돌아오면 달아난다.", 16);

@@ -43,7 +43,7 @@ namespace Pact
         {
             var B = Mix(D.ask.Where(x => x.s == "")); if (Final) return B.Take(3).ToList(); var X = D.ask.Where(x => x.s != "").ToList();
             if (Own) { var Y = Mix(X.Where(x => x.s == "유혹")); return Y.Where(x => !old.Contains(x.t)).Concat(Y.Where(x => old.Contains(x.t))).Take(3).ToList(); }
-            var A = W.sit.Where(p => p.k != "유혹" && facts.Contains(p.k)).Select(p => X.First(x => x.s == p.k)); var L = A.Where(x => x.s == "약속어김" || !old.Contains(x.Id)).Take(2).Concat(B.Where(x => !old.Contains(x.Id))).ToList();
+            var A = W.sit.Where(p => p.k != "유혹" && facts.Contains(p.k)).Select(p => X.FirstOrDefault(x => x.s == p.k)).Where(x => x != null); var L = A.Where(x => x.s == "약속어김" || !old.Contains(x.Id)).Take(2).Concat(B.Where(x => !old.Contains(x.Id))).ToList();
             foreach (var x in Mix(X.Where(x => x.s != "유혹" && facts.Contains(x.s) && !L.Contains(x))).Concat(B)) if (!L.Contains(x)) L.Add(x); return L.Take(3).ToList();
         }
         void Open()

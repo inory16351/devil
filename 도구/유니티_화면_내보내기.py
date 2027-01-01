@@ -8,7 +8,7 @@ def save(n,im,size,cut=False):
     if cut: im=im.crop(im.getbbox())
     im=im.convert('RGBA' if im.mode in('RGBA','LA','P') else 'RGB'); im.thumbnail(size,Image.LANCZOS); im=im.resize([max(4,round(v/4)*4) for v in im.size],Image.LANCZOS)   # 압축하려면 가로세로가 4의 배수여야 한다
     f=n+('.png' if im.mode=='RGBA' else '.jpg'); keep.add(f); im.save(U+f,**({} if im.mode=='RGBA' else dict(quality=91)))
-D=['허기','탐욕','게으름','원한','외로움']; G=['안식','심판','수명','기록']
+D=['허기','탐욕','게으름','원한','외로움','공포','허영','슬픔','질투','거짓']; G=['안식','심판','수명','기록']
 for i,n in enumerate(D):
     save(f'demon_{i}_0',Image.open(R+f'악마/{n}/정면.png'),(640,640),True)
     for s in(1,2,3): save(f'demon_{i}_{s}',Image.open(R+f'악마/{n}/진화_{s}.png'),(800,800),True)

@@ -25,7 +25,7 @@ namespace Pact
         {
             Fired[slot]++; double w = S.Dmg * (v > 1 ? 1.5 : 1), a = S.Area; bool show = v > 1; double hit = show ? 12 : 5;
             List<Foe> L() => Foes.Where(f => f.Alive && f.State != FoeState.Grab).OrderBy(f => M.Hypot(f.X - P.X, f.Z - P.Z)).ToList(); Foe Any() { var l = L(); return l.Count == 0 ? null : l[(int)(rnd.Next() * l.Count)]; }
-            int Side(Foe f) => f.X < P.X ? -1 : 1;
+            
             // 적 하나를 친다. 악마가 나오면 덮치는 순간에 맞춘다
             void One(Foe f, string n, double y, double size, double d, Action<Foe> also = null, double wait = 0)
             {
@@ -35,7 +35,7 @@ namespace Pact
             void Spot(string n, double r, double d, double size, double y = 50, double life = 34, Action<Foe> also = null)
             {
                 var t = InRange(x, z, r).FirstOrDefault(); if (show && t != null) Shade(t, t.X < x ? -1 : 1, .40 + .05 * S.Tier);
-                After(hit, () => { Form(n, x, y, z + (y < 20 ? 2 : -6), size, life); After(3, () => { foreach (var q in InRange(x, z, r)) { also?.Invoke(q); Hurt(q, d, "proc"); } OnSound?.Invoke("chomp", 1); OnShake?.Invoke(.2, 0, -1); }); });
+                After(hit, () => { Form(n, x, y, z + (y < 20 ? 2 : -6), size, life, ground: n == "parade"); After(3, () => { foreach (var q in InRange(x, z, r)) { also?.Invoke(q); Hurt(q, d, "proc"); } OnSound?.Invoke("chomp", 1); OnShake?.Invoke(.2, 0, -1); }); });
             }
             void Three(string n, double y, double size, double d, Action<Foe> also = null) { int i = 0; foreach (var f in L().Take(3)) One(f, n, y, size, d, also, 5 * i++); }
             void Hold(Foe f) { Stagger(f, 40); Marks.RemoveAll(m => m.F == f); }
@@ -71,6 +71,36 @@ namespace Pact
                 case 43: One(L().FirstOrDefault(), "hug", 58, 34 * a, .8 * w, Hold); break;
                 case 44: for (int i = 0; i < v; i++) { var f = L().OrderBy(o => M.Hypot(o.X - x, o.Z - z)).Skip(i).FirstOrDefault(); if (f != null) Dolls.Add(new Doll { X = x, Z = z, F = f, S = S, T = -10 - i * 8, Phase = i * 2 }); } break;
                 case 45: Three("strings", 92, 36 * a, .8 * w, Hold); break;
+                // 공포
+                case 50: One(L().FirstOrDefault(), "rake", 62, 38 * a, 1.1 * w); break;
+                case 51: { var f = L().LastOrDefault(); if (f == null) break; if (show) Shade(f, Side(f), .42); Lash("stalk", P.X, P.Z, f.X, f.Z, 20, 60, hit - 4); After(hit, () => { if (!Here(f)) return; Hold(f); Hurt(f, .9 * w, "proc"); Beat("snap", .2, 2, Side(f)); }); break; }
+                case 53: Spot("grasp", 130 * a, .8 * w, 42 * a, 3, 36, f => Scare(f, S, 90, false)); break;
+                case 54: After(6, () => Scream(x, z, 170 * a, .8 * w, S)); break;
+                case 55: Form("gloom", P.X, 1, P.Z, 46 * a, 42, ground: true); foreach (var f in L().Take(3)) After(12, () => { Hurt(f, .9 * w, "proc"); Scare(f, S, 90, false); }); break;
+                // 허영
+                case 60: { var f = L().FirstOrDefault(); if (f == null) break; if (show) Shade(f, Side(f), .40); After(hit, () => Beam(P.X, P.Z, f, S, 1.1 * w, 0, "proc")); break; }
+                case 61: One(Any(), "facet", 62, 38 * a, 1.2 * w); break;
+                case 63: Spot("mirror", 140 * a, .8 * w, 34 * a, 64, 36, f => Dazzle(f, 90)); break;
+                case 64: Spot("prism", 150 * a, .9 * w, 42 * a, 60, 36); break;
+                case 65: { int i = 0; foreach (var f in L().Take(3)) After(hit + 5 * i++, () => { if (Here(f)) Spotlight(f, .9 * w, 36 * a); }); if (show && i > 0) Shade(L()[0], Side(L()[0]), .42); break; }
+                // 슬픔
+                case 70: { var f = L().FirstOrDefault(); if (f == null) break; if (show) Shade(f, Side(f), .40); After(hit, () => { if (Here(f)) Tear(f.X, f.Z, 90 * a, w, S, false); }); break; }
+                case 71: { var f = Any(); if (f == null) break; if (show) Shade(f, Side(f), .42); After(hit, () => { if (Here(f)) Geyser(f.X, f.Z, 90 * a, 1.1 * w, "proc", true); }); break; }
+                case 73: { var f = L().FirstOrDefault(); if (f == null) break; double q = Math.Max(1, M.Hypot(f.X - x, f.Z - z)), u = Math.Min(420, q + 120) / q; if (show) Shade(f, Side(f), .42); After(hit, () => Roll(x, z, x + (f.X - x) * u, z + (f.Z - z) * u, .8 * w, 11)); break; }
+                case 74: Puddle(x, z, S.R * (v > 1 ? .9 : .65), S); break;
+                case 75: Three("weep", 3, 36 * a, .9 * w, f => f.Wet = 240); break;
+                // 질투
+                case 80: { var f = L().OrderByDescending(o => o.Hp).FirstOrDefault(); if (f == null) break; if (show) Shade(f, Side(f), .42); After(hit, () => { Bind(f, S); Hurt(f, w, "proc"); Beat("snap", .2, 2); }); break; }
+                case 81: { var f = L().FirstOrDefault(); if (f == null) break; var o = Others(f, 520).FirstOrDefault(); if (show) Shade(f, Side(f), .42); After(hit, () => { if (!Here(f)) return; if (Here(o)) Whip(f, o, w); else { Lash("vine", P.X, P.Z, f.X, f.Z, 46, 60); Hurt(f, w, "proc"); } }); break; }
+                case 83: Spot("thorns", 130 * a, .9 * w, 42 * a, 3, 36); break;
+                case 84: Spot("rose", 150 * a, .9 * w, 40 * a, 56, 36); break;
+                case 85: if (show && L().Count > 0) Shade(L()[0], Side(L()[0]), .42); foreach (var f in L().Take(3)) After(hit, () => { Bind(f, S); Hurt(f, .6 * w, "proc"); }); break;
+                // 거짓
+                case 90: Spot("tails", 150 * a, .9 * w, 44 * a, 3, 36); break;
+                case 91: { var f = Any(); if (f == null) break; if (show) Shade(f, Side(f), .42); After(hit, () => { Confuse(f, S); Hurt(f, .5 * w, "proc"); }); break; }
+                case 93: { var f = L().FirstOrDefault(); if (f == null) break; if (show) Shade(f, -Side(f), .42); After(hit, () => { if (!Here(f)) return; Form("feint", f.X, 62, f.Z - 10, 38 * a, 36, flip: Side(f)); After(8, () => { Hurt(f, 1.3 * w, "proc"); Beat("snap", .25, 3, -Side(f)); }); }); break; }
+                case 94: { int i = 0; foreach (var f in L().OrderBy(o => M.Hypot(o.X - x, o.Z - z)).Take(v)) After(6 + 5 * i++, () => { Surge(x, z, f.X, f.Z, 0); Confuse(f, S); }); break; }
+                case 95: Spot("parade", 190 * a, 1.1 * w, 58 * a, 1, 40); break;
             }
         }
         // 성장에 따라 악마가 모습을 드러내는 정도. 갓 계약한 악마는 그림자 속에만 있고, 핵심 노드를 열수록 자주 나온다
